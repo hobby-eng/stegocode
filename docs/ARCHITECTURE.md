@@ -290,18 +290,21 @@ AppImage requirements:
 
 ## Implementation status
 
-Current prototype: Linux, Slint 1.19.1, SPC 0.4.1. Windows and macOS secret-entry paths are unavailable.
+Current prototype: Linux, Slint 1.19.1, SPC 0.4.1. Windows and macOS builds pass CI (formatting, lints
+and tests); their windows refuse secret entry until SPC offers the protections listed in
+[Windows and macOS](#windows-and-macos).
 
-| Area             | Current code                                                                                                                                                                                                                                  |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Startup          | `Desktop::start` in `src/lib.rs` dispatches the worker role; `src/security/linux.rs` checks the no-swap scope, disables dumps, checks `TracerPid` and forks before UI threads. Admission runs when the worker reports ready.                  |
-| Core integration | `src/jobs/` implements requests, progress, cancellation and the backend operations. The window offers inspection, capacity reports, writing, reading with one or two passwords, set extension and replacement, and both self-tests.           |
-| File I/O         | `src/files.rs` provides bounded job input and new-path publication. File dialogs use Zenity.                                                                                                                                                  |
-| Fields           | Passwords are masked by default; explicit reveal and clipboard commands are available. Backing buffers use SPC; OS clipboard copies are outside its guarantees. Displayed secret text is an ordinary string.                                  |
-| Work factors     | Independent PIM 0–1023 and memory levels 0–29 for each password.                                                                                                                                                                              |
-| Window           | Frameless Slint window with its own header and menus with keyboard shortcuts; three themes; Simple and Advanced. A settings dialog with help markers and the settings guide; About with the Slint credit. The same window runs inside Medley. |
-| Process model    | The window reads and decodes carrier thumbnails; the launcher, file broker and media worker are absent. A fresh Core worker serves each operation. Inside Medley the window shares Medley's process (Hosted mode).                            |
-| Session          | Opens at startup after admission; Close session clears and checks again. Inactivity and lock handling are not implemented.                                                                                                                    |
+| Area             | Current code                                                                                                                                                                                                                                                                                 |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Startup          | `Desktop::start` in `src/lib.rs` dispatches the worker role; `src/security/linux.rs` checks the no-swap scope, disables dumps, checks `TracerPid` and forks before UI threads. Admission runs when the worker reports ready. On Windows and macOS `src/security.rs` refuses with the reason. |
+| Core integration | `src/jobs/` implements requests, progress, cancellation and the backend operations. The window offers inspection, capacity reports, writing, reading with one or two passwords, set extension and replacement, and both self-tests.                                                          |
+| File I/O         | `src/files.rs` provides bounded job input and new-path publication. File dialogs: Zenity on Linux, the shell's dialogs on Windows, AppKit's panels on macOS (`src/files/chooser/`). The guide and the Help pages open through `src/files/viewer.rs`.                                         |
+| Fields           | Passwords are masked by default; explicit reveal and clipboard commands are available. Backing buffers use SPC; OS clipboard copies are outside its guarantees. Displayed secret text is an ordinary string.                                                                                 |
+| Work factors     | Independent PIM 0–1023 and memory levels 0–29 for each password.                                                                                                                                                                                                                             |
+| Window           | Frameless Slint window with its own header and menus with keyboard shortcuts; three themes; Simple and Advanced. A settings dialog with help markers and the settings guide; About with the Slint credit. The same window runs inside Medley.                                                |
+| Process model    | The window reads and decodes carrier thumbnails; the launcher, file broker and media worker are absent. A fresh Core worker serves each operation. Inside Medley the window shares Medley's process (Hosted mode).                                                                           |
+| Session          | Opens at startup after admission; Close session clears and checks again. Inactivity and lock handling are not implemented.                                                                                                                                                                   |
+| Locked memory    | Required by default; the person may continue without it for one run, which the passport, a notice and every report show (`src/security.rs`, `src/workspaces/stegocode/memory.rs`).                                                                                                           |
 
 ## Core coverage
 

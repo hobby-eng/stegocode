@@ -67,6 +67,11 @@ Acceptance: test every close path, cancellation and publication.
 
 - [ ] Linux executable: runtime dependencies and supported-host tests.
 - [ ] AppImage: pinned runtime, bundled dependencies, reproducible payload and signatures.
+- [x] Windows and macOS builds: the system's own file dialogs and guide viewer, every protection
+      SPC 0.4.1 offers there turned on, and CI formatting, lints and tests on Linux, Windows and
+      macOS.
+- [ ] Windows and macOS secret entry: waits for the window protections SPC lacks there
+      ([Windows and macOS](ARCHITECTURE.md#windows-and-macos)).
 - [ ] Windows executable and macOS application bundle: native IPC, input, protection, cleanup,
       signing and packaging tests.
 - [ ] Interface translations: English source plus German, Chinese, Russian, French, Italian and

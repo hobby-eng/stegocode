@@ -14,7 +14,7 @@ any **k of n**. JPEG is the carrier format today; other formats are planned. The
 screen is also built into the [Medley](https://github.com/hobby-eng/medley) photo viewer.
 
 [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Settings guide](docs/SETTINGS.md) ·
-[Run on Linux](#run-on-linux)
+[Run on Linux](#run-on-linux) · [Run on Windows](#run-on-windows) · [Run on macOS](#run-on-macos)
 
 | Feature                                        | What it does                                                                                |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -40,8 +40,24 @@ To build against a local copy of stego-core while changing both, add a `[patch]`
 your own Cargo configuration rather than editing `Cargo.toml`.
 
 The window opens straight on the Hide and Recover screen. Add carrier photos with **Add files…**,
-by dropping them on the list, or by giving their paths after `--`. File dialogs require Zenity.
-Windows and macOS builds have not been verified.
+by dropping them on the list, or by giving their paths after `--`. File dialogs on Linux require
+Zenity.
+
+## Run on Windows
+
+The same commands build StegoCode on Windows with Rust's MSVC toolchain; CI builds it, lints it
+and runs its tests there. The window has not yet been tried by hand on Windows.
+
+Secret entry stays closed on Windows for now. StegoCode cannot yet keep the window's memory out of
+the page file and crash reports, or keep other programs from reading it, so it refuses rather than
+run without that; [Windows and macOS](docs/ARCHITECTURE.md#windows-and-macos) lists what is
+missing.
+
+## Run on macOS
+
+The same commands build StegoCode on macOS; CI builds it, lints it and runs its tests there. The
+window has not yet been tried by hand on macOS. Secret entry stays closed on macOS for now, for the
+same reasons as on Windows.
 
 ## Hiding and recovery
 
