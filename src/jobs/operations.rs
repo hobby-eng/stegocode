@@ -4,8 +4,8 @@ use super::{Outcome, OutputFile, config::password, service::Stop, wire::Request}
 use std::fmt::Write as _;
 use stego_core::protect;
 use stego_core::{
-    self as core, Addition, Content, Cover, Fit, Locking, Notice, Password, Random, Reading,
-    Settings, StegoError, WorkFactor,
+    self as core, Addition, Content, Cover, Fit, Locking, Notice, Password, Random, RawReason,
+    Reading, Settings, StegoError, WorkFactor,
 };
 
 const MIB: u64 = 1024 * 1024;
@@ -199,7 +199,7 @@ fn inspect(
                     let _ = writeln!(report, "  Estimated hidden room {hidden} bytes");
                 }
                 for notice in cover.notices(settings) {
-                    let _ = writeln!(report, "  {}", notice_text(notice));
+                    let _ = writeln!(report, "  {}", notice_line(notice));
                 }
             }
         }
@@ -360,7 +360,7 @@ fn hide(
             file.chroma_changes
         );
         for notice in &file.notices {
-            let _ = writeln!(report, "  {}", notice_text(*notice));
+            let _ = writeln!(report, "  {}", notice_line(*notice));
         }
     }
     locking(&mut report, data.locking);
@@ -468,7 +468,7 @@ fn extend(
         );
     }
     for notice in &data.file.notices {
-        let _ = writeln!(report, "{}", notice_text(*notice));
+        let _ = writeln!(report, "{}", notice_line(*notice));
     }
     let files = vec![output_file(
         format!("photo-{:03}.jpg", data.set.number),
@@ -524,18 +524,116 @@ fn yes_no(value: bool) -> &'static str {
     if value { "yes" } else { "no" }
 }
 
-fn notice_text(notice: Notice) -> &'static str {
+/// A notice's short title, for the passport and the carrier details.
+pub(crate) fn notice_title(notice: Notice) -> &'static str {
     match notice {
-        Notice::KeepOriginalPrivate => "Keep the original photo private.",
-        Notice::KeepNeighboursPrivate => "Keep neighbouring shots from this camera private.",
-        Notice::SameLength => "The JPEG keeps its exact length.",
-        Notice::NewLength => "The JPEG length and its corresponding offsets change.",
-        Notice::RestartPlaces => "The restart positions are regenerated.",
-        Notice::StaleRestartPlaces => "The source's stale restart positions are kept.",
-        Notice::KeptAsFound => "The source has data whose meaning Core could not verify.",
-        Notice::SuspectRecord => {
-            "The source has a camera record that could authenticate its image."
+        Notice::KeepOriginalPrivate => "Keep the original private",
+        Notice::KeepNeighboursPrivate => "Keep nearby shots private",
+        Notice::RawFile(RawReason::SamsungExpertRaw) => "Taken in Samsung Expert RAW mode",
+        Notice::RawFile(_) => "The camera saved a RAW file",
+        Notice::SameLength => "Keeps its exact size",
+        Notice::NewLength => "File size changes",
+        Notice::RestartPlaces => "Restart table written again",
+        Notice::StaleRestartPlaces => "Stale restart table kept",
+        Notice::KeptAsFound => "Data kept unchecked",
+        Notice::SuspectRecord => "Camera record after the image",
+        // The enum is open: a later core may add a notice this version does not know.
+        _ => "Another notice",
+    }
+}
+
+/// What a notice tells the person, in plain sentences.
+pub(crate) fn notice_text(notice: Notice) -> &'static str {
+    match notice {
+        Notice::KeepOriginalPrivate => {
+            "Keep the original photo private. If the camera also saved a RAW file, keep that file private too."
         }
-        _ => "Core reports an additional JPEG notice.",
+        Notice::KeepNeighboursPrivate => {
+            "This camera may leave pieces of each photo in the next ones. Keep the photos taken just before and after this one private too."
+        }
+        Notice::RawFile(RawReason::SamsungExpertRaw) => {
+            "If you have a companion DNG, keep it private too. It may contain a copy of this JPEG, and whoever has it can compare it with the written photo."
+        }
+        Notice::RawFile(_) => {
+            "The camera's records say it saved a RAW file with this photo. Keep that file private too; whoever has it can compare it with the written photo."
+        }
+        Notice::SameLength => {
+            "The file keeps its exact length, so nothing after the image moves. Some colour coefficients change by one to keep it."
+        }
+        Notice::NewLength => {
+            "The file's length changes. What follows the image moves, and every field that points at it is written again."
+        }
+        Notice::RestartPlaces => {
+            "Apple's table of restart places is written again to match the new image data."
+        }
+        Notice::StaleRestartPlaces => {
+            "Apple's table of restart places did not match this photo, as an editor leaves it, and is kept as it was."
+        }
+        Notice::KeptAsFound => {
+            "Some data in this file is kept byte for byte, its meaning unchecked. A camera signature or other data bound to the image would show the change. A photo of the same camera, taken only for that, with the camera's name, helps a later version follow it."
+        }
+        Notice::SuspectRecord => {
+            "A camera record after the image (a Samsung SEF record) is kept in place. It may check the image, and whoever checks it would see the change."
+        }
+        _ => "The core reports a notice this version cannot describe.",
+    }
+}
+
+/// One report line: the title where it adds a fact, then the text.
+pub(crate) fn notice_line(notice: Notice) -> String {
+    match notice {
+        Notice::RawFile(_) => format!("{}. {}", notice_title(notice), notice_text(notice)),
+        _ => notice_text(notice).to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const KNOWN: [Notice; 9] = [
+        Notice::KeepOriginalPrivate,
+        Notice::KeepNeighboursPrivate,
+        Notice::RawFile(RawReason::SamsungExpertRaw),
+        Notice::SameLength,
+        Notice::NewLength,
+        Notice::RestartPlaces,
+        Notice::StaleRestartPlaces,
+        Notice::KeptAsFound,
+        Notice::SuspectRecord,
+    ];
+
+    #[test]
+    fn every_known_notice_has_its_own_title_and_text() {
+        let mut titles: Vec<_> = KNOWN.iter().map(|n| notice_title(*n)).collect();
+        let mut texts: Vec<_> = KNOWN.iter().map(|n| notice_text(*n)).collect();
+        for list in [&mut titles, &mut texts] {
+            assert!(list.iter().all(|line| !line.is_empty()));
+            assert!(!list.contains(&"Another notice"));
+            assert!(!list.contains(&"The core reports a notice this version cannot describe."));
+            list.sort_unstable();
+            list.dedup();
+            assert_eq!(
+                list.len(),
+                KNOWN.len(),
+                "a notice shares its words with another"
+            );
+        }
+    }
+
+    #[test]
+    fn the_expert_raw_notice_names_its_reason_and_the_companion_dng() {
+        let notice = Notice::RawFile(RawReason::SamsungExpertRaw);
+        assert_eq!(notice_title(notice), "Taken in Samsung Expert RAW mode");
+        assert_eq!(
+            notice_text(notice),
+            "If you have a companion DNG, keep it private too. It may contain a copy of this \
+             JPEG, and whoever has it can compare it with the written photo."
+        );
+        assert!(notice_line(notice).starts_with("Taken in Samsung Expert RAW mode. If you have"));
+        assert_eq!(
+            notice_line(Notice::SameLength),
+            notice_text(Notice::SameLength)
+        );
     }
 }

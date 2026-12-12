@@ -9,8 +9,8 @@ use slint::{
 use std::{path::Path, rc::Rc};
 slint::slint! {
     #[edition = "1.19"]
-    import { Main, PhotoRow, Cell, Theme } from "../ui/app.slint";
-    export { Main, PhotoRow, Cell, Theme }
+    import { Main, PhotoRow, Cell, NoticeRow, Theme } from "../ui/app.slint";
+    export { Main, PhotoRow, Cell, NoticeRow, Theme }
 }
 #[path = "../src/workspaces/stegocode/layout_check.rs"]
 mod layout_check;
@@ -172,8 +172,16 @@ fn fill(ui: &Main) {
         ("After image", "None"),
         ("Room", "3.4 KiB"),
         ("Memory", "0.2 GB"),
-        ("Notices", "None"),
+        (
+            "Notices",
+            "Keep the original private · Taken in Samsung Expert RAW mode",
+        ),
     ]));
+    // The notice a Samsung Expert RAW photo carries, as the carrier details frame it.
+    ui.set_photo_notices(ModelRc::new(VecModel::from(vec![NoticeRow {
+        title: "Taken in Samsung Expert RAW mode".into(),
+        text: "If you have a companion DNG, keep it private too. It may contain a copy of this JPEG, and whoever has it can compare it with the written photo.".into(),
+    }])));
     ui.set_capacity_total("3481 B".into());
     ui.set_capacity_used("32 B".into());
     ui.set_capacity_free("3449 B".into());

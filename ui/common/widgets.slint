@@ -11,6 +11,12 @@ export struct Cell {
     warn: bool,
 }
 
+// A notice the core gives about a photo: a short title and what it asks of the person.
+export struct NoticeRow {
+    title: string,
+    text: string,
+}
+
 export component Card inherits Rectangle {
     in property <color> frame: Theme.line;
     in property <color> tint: Theme.panel;
@@ -204,6 +210,23 @@ export component PassportRow inherits Rectangle {
                 Text { text: c.label; color: Theme.muted; font-size: 10px; overflow: elide; }
                 Text { text: c.value; color: c.warn ? Theme.bad : Theme.text; font-size: 11px; overflow: elide; }
             }
+        }
+    }
+}
+
+// One notice in a frame: a warning dot, its title and what it asks of the person.
+export component NoticeBox inherits Rectangle {
+    in property <NoticeRow> notice;
+    height: notice-layout.preferred-height;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: Theme.edge;
+    background: Theme.panel;
+    notice-layout := HorizontalLayout { padding: 10px; spacing: 8px;
+        VerticalLayout { alignment: start; padding-top: 5px; Rectangle { width: 6px; height: 6px; border-radius: 3px; background: Theme.warn; } }
+        VerticalLayout { spacing: 3px;
+            Text { text: root.notice.title; color: Theme.text; font-size: 12px; font-weight: 600; wrap: word-wrap; }
+            Text { text: root.notice.text; color: Theme.soft; font-size: 11px; wrap: word-wrap; }
         }
     }
 }

@@ -19,7 +19,7 @@ The look approved on 2026-12-12 in the Figma design file.
 - [ ] Copy and paste of the profile line.
 - [ ] Full self-test in the Tools menu, with a result list and a copyable report.
 - [ ] "Add or replace a carrier photo" on the Recover screen, using `stego_core::extend`.
-- [ ] A text for every core notice, including the camera RAW companion file and its reason.
+- [x] A text for every core notice, including the camera RAW companion file and its reason.
 
 Acceptance: every control above reaches the core with its full range; resets restore the core's
 defaults; the window matches the approved frames in all three themes.

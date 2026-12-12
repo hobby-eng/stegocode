@@ -83,6 +83,7 @@ pub(super) fn switch_tab(ui: &Main, state: &mut State, tab: i32) {
     ui.set_selected(-1);
     ui.set_preview_caption("".into());
     ui.set_photo_cells(ModelRc::new(VecModel::default()));
+    ui.set_photo_notices(ModelRc::new(VecModel::default()));
     ui.set_toast("".into());
     ui.set_spread(1);
     ui.set_threshold(2);

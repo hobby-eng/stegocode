@@ -3,8 +3,9 @@
 
 use stego_core::{Length, Mode, Settings, WorkFactor};
 
-use super::Cell;
-use super::photos::{Answer, Facts};
+use super::photos::{Answer, Facts, needs_attention};
+use super::{Cell, NoticeRow};
+use crate::jobs::{notice_text, notice_title};
 
 fn cell(label: &str, value: impl Into<String>, note: impl Into<String>) -> Cell {
     Cell {
@@ -217,7 +218,7 @@ pub fn photo(facts: &Facts, answer: Option<&Answer>, room: &str) -> Vec<Cell> {
         ),
         cell(
             "Notices",
-            answer.map_or(pending, |answer| answer.notices.as_str()),
+            answer.map_or_else(|| pending.to_owned(), notices),
             "What the program tells the person.",
         ),
         Cell {
@@ -259,4 +260,75 @@ pub fn recovery_method() -> Vec<Cell> {
     .into_iter()
     .map(|label| cell(label, "N/A", "Not inferred before recovery."))
     .collect()
+}
+
+/// The notice titles of a photo for its Notices line, or why the core refuses it.
+fn notices(answer: &Answer) -> String {
+    if let Some(refused) = &answer.refused {
+        return refused.clone();
+    }
+    if answer.notices.is_empty() {
+        return "None".into();
+    }
+    answer
+        .notices
+        .iter()
+        .map(|notice| notice_title(*notice))
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+/// The notices that ask something of the person, each with its title and text, for a frame of
+/// its own in the carrier details.
+pub fn attention(answer: Option<&Answer>) -> Vec<NoticeRow> {
+    answer
+        .map(|answer| answer.notices.as_slice())
+        .unwrap_or_default()
+        .iter()
+        .filter(|notice| needs_attention(**notice))
+        .map(|notice| NoticeRow {
+            title: notice_title(*notice).into(),
+            text: notice_text(*notice).into(),
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stego_core::{Notice, RawReason};
+
+    #[test]
+    fn the_raw_notice_shows_in_the_notices_line_and_in_a_frame_of_its_own() {
+        let answer = Answer {
+            memory: "about 0.2 GB".into(),
+            notices: vec![
+                Notice::KeepOriginalPrivate,
+                Notice::RawFile(RawReason::SamsungExpertRaw),
+                Notice::SameLength,
+            ],
+            refused: None,
+        };
+        let cells = photo(&Facts::default(), Some(&answer), "—");
+        let line = cells
+            .iter()
+            .find(|cell| cell.label == "Notices")
+            .map(|cell| cell.value.to_string())
+            .unwrap_or_default();
+        assert_eq!(
+            line,
+            "Keep the original private · Taken in Samsung Expert RAW mode · Keeps its exact size"
+        );
+        let frames = attention(Some(&answer));
+        assert_eq!(frames.len(), 1);
+        assert_eq!(frames[0].title, "Taken in Samsung Expert RAW mode");
+        assert!(frames[0].text.starts_with("If you have a companion DNG"));
+        assert!(attention(None).is_empty());
+        let refused = Answer {
+            refused: Some("NotJpeg".into()),
+            ..Answer::default()
+        };
+        assert_eq!(notices(&refused), "NotJpeg");
+        assert_eq!(notices(&Answer::default()), "None");
+    }
 }

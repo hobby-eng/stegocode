@@ -6,12 +6,12 @@ import { DropRegion } from "common/drop-region.slint";
 // The StegoCode window: header, menu bar and the Hide and Recover workspace.
 import { Palette, SpinBox, CheckBox, ScrollView } from "std-widgets.slint";
 import { Theme } from "common/theme.slint";
-import { Cell, Picker, SecretBox, Seg, PassportRow } from "common/widgets.slint";
+import { Cell, NoticeRow, NoticeBox, Picker, SecretBox, Seg, PassportRow } from "common/widgets.slint";
 import { Action, MenuItem as MenuButton, Caption, Heading, Rule, Fact } from "common/controls.slint";
 import { CarrierList, PhotoRow } from "common/carrier-list.slint";
 import { SecretText } from "common/secret-text.slint";
 import { WorkFactors } from "common/work-factors.slint";
-export { Cell, Theme, PhotoRow }
+export { Cell, NoticeRow, Theme, PhotoRow }
 export component Main inherits Window {
     init => { Theme.v = 3; Palette.color-scheme = ColorScheme.dark; }
     title: "StegoCode";
@@ -134,6 +134,7 @@ export component Main inherits Window {
     in property <[Cell]> method-cells;
     in property <[Cell]> key-cells;
     in property <[Cell]> photo-cells;
+    in property <[NoticeRow]> photo-notices;
     in property <[Cell]> job-cells;
     in property <string> profile-text;
     callback settings-changed();
@@ -310,6 +311,7 @@ export component Main inherits Window {
                                         Text { text: root.preview-caption; color: Theme.text; font-size: 12px; overflow: elide; }
                                         ScrollView { horizontal-scrollbar-policy: always-off; content-width: self.visible-width;
                                             VerticalLayout { spacing: 4px;
+                                                for notice in root.photo-notices: NoticeBox { notice: notice; }
                                                 for cell in root.photo-cells: Fact { label: cell.label; value: cell.value; }
                                             }
                                         }

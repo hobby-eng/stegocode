@@ -3,7 +3,7 @@
 
 use sha2::{Digest as _, Sha256};
 use slint::{Rgba8Pixel, SharedPixelBuffer};
-use stego_core::{Cover, Settings};
+use stego_core::{Cover, Notice, Settings};
 
 const THUMB: (u32, u32) = (180, 140);
 
@@ -144,14 +144,16 @@ fn pixels(
     SharedPixelBuffer::clone_from_slice(small.as_raw(), small.width(), small.height())
 }
 
-/// What the core says of one photo under some settings: its room, its job's memory and the
-/// notices the person would get.
+/// What the core says of one photo under some settings: its job's memory and the notices the
+/// person would get, or why the core refuses the photo.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Answer {
     /// The job's memory.
     pub memory: String,
-    /// The notices, or "None".
-    pub notices: String,
+    /// The notices writing into it gives, in the core's order.
+    pub notices: Vec<Notice>,
+    /// Why the core refuses the photo, when it does.
+    pub refused: Option<String>,
 }
 
 /// The core's answer for one photo.
@@ -160,25 +162,25 @@ pub fn answer(bytes: &[u8], settings: &Settings) -> Answer {
     match Cover::new(bytes.to_vec()) {
         Ok(cover) => {
             let c = cover.capacity(settings);
-            let notices = cover.notices(settings);
             Answer {
                 memory: format!("about {:.1} GB", c.memory_bytes as f64 / 1e9),
-                notices: if notices.is_empty() {
-                    "None".into()
-                } else {
-                    notices
-                        .iter()
-                        .map(|n| format!("{n:?}"))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                },
+                notices: cover.notices(settings),
+                refused: None,
             }
         }
         Err(e) => Answer {
             memory: "—".into(),
-            notices: format!("{e:?}"),
+            notices: Vec::new(),
+            refused: Some(format!("{e:?}")),
         },
     }
+}
+
+/// A notice that asks something of the person beyond keeping the original private, which every
+/// written photo asks: the carrier details show these in a frame of their own.
+#[must_use]
+pub fn needs_attention(notice: Notice) -> bool {
+    notice.essential() && notice != Notice::KeepOriginalPrivate
 }
 
 #[cfg(test)]

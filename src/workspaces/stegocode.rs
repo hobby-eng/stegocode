@@ -39,8 +39,8 @@ use photos::{Answer, Facts};
 
 slint::slint! {
     #[edition = "1.19"]
-    import { Main, PhotoRow, Cell, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition } from "../../ui/app.slint";
-    export { Main, PhotoRow, Cell, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition }
+    import { Main, PhotoRow, Cell, NoticeRow, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition } from "../../ui/app.slint";
+    export { Main, PhotoRow, Cell, NoticeRow, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition }
 }
 
 /// The rates the window offers, in thousandths of a bit per non-zero AC coefficient.
@@ -435,6 +435,7 @@ fn wire_photos(ui: &Main, state: &Rc<RefCell<State>>, events: &mpsc::Sender<task
         } else {
             ui.set_selected(-1);
             ui.set_photo_cells(ModelRc::new(VecModel::<Cell>::default()));
+            ui.set_photo_notices(ModelRc::new(VecModel::default()));
             ui.set_preview_caption("".into());
         }
         refresh(&ui, &mut state, true);
@@ -691,6 +692,7 @@ fn show_photo_passport(ui: &Main, state: &mut State) {
         .as_ref()
         .filter(|answer| answer.0 == at && answer.1 == settings)
         .map(|answer| &answer.2);
+    ui.set_photo_notices(ModelRc::new(VecModel::from(passport::attention(fresh))));
     ui.set_photo_cells(ModelRc::new(VecModel::from(passport::photo(
         &photo.facts,
         fresh,

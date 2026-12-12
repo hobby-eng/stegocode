@@ -11,6 +11,16 @@ mod service;
 #[path = "jobs/wire.rs"]
 mod wire;
 
+/// A notice's short title; the window shows the same words as the worker's reports.
+pub(crate) fn notice_title(notice: stego_core::Notice) -> &'static str {
+    operations::notice_title(notice)
+}
+
+/// What a notice tells the person, as the worker's reports say it.
+pub(crate) fn notice_text(notice: stego_core::Notice) -> &'static str {
+    operations::notice_text(notice)
+}
+
 use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

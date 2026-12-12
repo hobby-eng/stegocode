@@ -128,6 +128,7 @@ pub(super) fn clear(ui: &Main, state: &mut State) {
     ui.set_preview_caption("".into());
     ui.set_selected(-1);
     ui.set_photo_cells(ModelRc::new(VecModel::default()));
+    ui.set_photo_notices(ModelRc::new(VecModel::default()));
     ui.set_job_cells(ModelRc::new(VecModel::default()));
     ui.set_toast("".into());
     ui.set_fit_text("Type the secret text".into());
