@@ -26,23 +26,26 @@ inspection identify it. A live operating system does not establish that executio
 | `secret-protection-core` (SPC) | Protected buffers, process isolation, worker transport and file publication.            |
 | `stegocode`                    | Application lifecycle, the Hide and Recover screen, file selection, jobs and packaging. |
 
-Medley carries a copy of the screen and its jobs today. The plan is one copy only: StegoCode keeps
-the screen as a library that both its own window and Medley use.
+The screen exists once: StegoCode keeps it, its jobs and its protections as a library (`src/lib.rs`:
+`Desktop`, `Workspace`, `Appearance`). Its own window and Medley's Ctrl+F5 mode run the same screen.
 
 Current source layout:
 
 ```text
 src/
-  main.rs                     entry point and process-role dispatch
+  lib.rs                      the desktop library: startup, process roles and the shared window
+  main.rs                     the standalone program
   jobs.rs, jobs/              core requests, responses, progress and cancellation
   files.rs, files/            file dialogs, bounded job input and new-path publication
   security.rs, security/      Linux startup checks and locked-memory preparation over SPC
-  workspaces/stegocode.rs     window state, photo list, settings and passport
+  workspaces/stegocode.rs     window state, photo list and passport
   workspaces/stegocode/       admission and session (entry), protected fields, passwords,
-                              capacity, tasks, drops (desktop), layout checks and tests
+                              capacity, tasks, settings, help, self-test, reports,
+                              drops (desktop), layout checks and tests
 ui/
   app.slint                   the window: header, menus, Hide/Recover screen and dialogs
-  common/                     theme, controls, carrier list and protected text fields
+  common/                     theme, controls, carrier list, protected text fields, help markers
+                              and the settings and self-test dialogs
 ```
 
 ## Screen and controls
@@ -176,16 +179,16 @@ AppImage requirements:
 
 Current prototype: Linux, Slint 1.19.1, SPC 0.4.1. Windows and macOS secret-entry paths are unavailable.
 
-| Area             | Current code                                                                                                                                                                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Startup          | `src/main.rs` dispatches the worker role; `src/security/linux.rs` checks the no-swap scope, disables dumps, checks `TracerPid` and forks before UI threads. Admission runs when the worker reports ready.                           |
-| Core integration | `src/jobs/` implements requests, progress, cancellation and the backend operations. The window offers inspection, capacity reports, writing, reading with one or two passwords, set extension and replacement, and both self-tests. |
-| File I/O         | `src/files.rs` provides bounded job input and new-path publication. File dialogs use Zenity.                                                                                                                                        |
-| Fields           | Passwords are masked by default; explicit reveal and clipboard commands are available. Backing buffers use SPC; OS clipboard copies are outside its guarantees. Displayed secret text is an ordinary string.                        |
-| Work factors     | Independent PIM 0–1023 and memory levels 0–29 for each password.                                                                                                                                                                    |
-| Window           | Frameless Slint window with its own header; three themes; Simple and Advanced.                                                                                                                                                      |
-| Process model    | The window reads and decodes carrier thumbnails; the launcher, file broker and media worker are absent. A fresh Core worker serves each operation.                                                                                  |
-| Session          | Opens at startup after admission; Close session clears and checks again. Inactivity and lock handling are not implemented.                                                                                                          |
+| Area             | Current code                                                                                                                                                                                                                                  |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Startup          | `Desktop::start` in `src/lib.rs` dispatches the worker role; `src/security/linux.rs` checks the no-swap scope, disables dumps, checks `TracerPid` and forks before UI threads. Admission runs when the worker reports ready.                  |
+| Core integration | `src/jobs/` implements requests, progress, cancellation and the backend operations. The window offers inspection, capacity reports, writing, reading with one or two passwords, set extension and replacement, and both self-tests.           |
+| File I/O         | `src/files.rs` provides bounded job input and new-path publication. File dialogs use Zenity.                                                                                                                                                  |
+| Fields           | Passwords are masked by default; explicit reveal and clipboard commands are available. Backing buffers use SPC; OS clipboard copies are outside its guarantees. Displayed secret text is an ordinary string.                                  |
+| Work factors     | Independent PIM 0–1023 and memory levels 0–29 for each password.                                                                                                                                                                              |
+| Window           | Frameless Slint window with its own header and menus with keyboard shortcuts; three themes; Simple and Advanced. A settings dialog with help markers and the settings guide; About with the Slint credit. The same window runs inside Medley. |
+| Process model    | The window reads and decodes carrier thumbnails; the launcher, file broker and media worker are absent. A fresh Core worker serves each operation.                                                                                            |
+| Session          | Opens at startup after admission; Close session clears and checks again. Inactivity and lock handling are not implemented.                                                                                                                    |
 
 ## Open decisions
 
@@ -196,4 +199,3 @@ Current prototype: Linux, Slint 1.19.1, SPC 0.4.1. Windows and macOS secret-entr
 4. Desktop package details and mobile isolation. Android isolated services require evaluation;
    iOS must use a design without the desktop child-process model.
 5. A native window frame instead of the current frameless window with its own header.
-6. How the screen becomes a library that Medley uses, so that it exists in one place.

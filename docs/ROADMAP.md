@@ -26,7 +26,7 @@ fresh start shows; the window matches the approved frames in all three themes.
 
 ## 2. Complete core coverage
 
-- [ ] Connect all core operations and parameters: inspect, capacity, hide/read, reading behind a
+- [x] Connect all core operations and parameters: inspect, capacity, hide/read, reading behind a
       decoy, extension/replacement and both self-tests; text/file payloads for both layers.
 - [x] Numeric PIM **0–1023**; all **30 memory levels, 0–29**, labelled with MiB/GiB/TiB. Ranges and
       amounts come from `WorkFactor`, not shortened GUI lists.
@@ -48,7 +48,7 @@ text/file path. Reading uses the original PIM/memory values; photos do not store
 - [ ] Add launcher, file broker and isolated media worker; isolate the window after setup.
 - [x] Use a new core worker per operation.
 - [ ] Publish recovered files through a pre-granted directory only.
-- [ ] Move the screen into a library that both StegoCode and Medley use.
+- [x] Move the screen into a library that both StegoCode and Medley use.
 
 Acceptance: Linux tests cover admission failure, stale/substituted reports, cancellation, crashes,
 replacement and publication failure. Secrets never reach the media worker or the file broker.

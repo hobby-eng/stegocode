@@ -21,6 +21,8 @@ screen is also built into the [Medley](https://github.com/hobby-eng/medley) phot
 | [Hide and recover](#hiding-and-recovery)       | Hide text or one file per record in four Core modes; recover files with their stored names. |
 | [Capacity and threshold](#hiding-and-recovery) | Estimate secret and decoy capacity for the selected photos, including k-of-n recovery.      |
 | [Password settings](#passwords-and-protection) | Enter or generate passwords and choose independent PIM and memory settings for each record. |
+| [Settings and help](#settings-and-help)        | Every writing setting in one dialog, each explained by a help marker and a settings guide.  |
+| [Checks and reports](#settings-and-help)       | A full self-test, a photo inspection and a capacity report from the Tools menu.             |
 | [Protection](#passwords-and-protection)        | Check the process and memory protections before any secret is entered or processed.         |
 
 ## Run on Linux
@@ -72,6 +74,24 @@ below it. Core cannot extend the inner secret in **Nested** or **Separate** sets
 
 The standalone program and Medley both use the [desktop library](src/lib.rs). Changes to this
 library, including its Slint views, reach both programs when you rebuild them.
+
+## Settings and help
+
+**All settings…** in the Stego settings panel opens every writing setting in one dialog: mode and
+distribution, cost model and site rule, the payload rate as a number from 0.001 to 1.000, each
+cost-tuning key, the JPEG length policy, worker threads and both work-factor pairs. **Reset all to
+defaults** brings back what a fresh start shows; **Cancel** puts back what was in force when the
+dialog opened. The profile line copies every writing setting as one line of text and pastes it
+back; it holds no passwords or work factors.
+
+A round **?** beside a setting explains it in a few lines and links to the
+[settings guide](docs/SETTINGS.md), which opens with the desktop's own viewer. The guide is found
+beside the program, in a `docs` folder next to it or one level up, or in the source tree it was
+built from.
+
+**Tools → Full self-test** runs every check of the core in a fresh worker and lists each result,
+with a report to copy. **Help** lists the keyboard shortcuts and shows **About StegoCode** with the
+version, the licence and the Slint credit.
 
 ## Passwords and protection
 
