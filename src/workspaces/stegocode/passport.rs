@@ -252,7 +252,12 @@ pub fn photo(facts: &Facts, answer: Option<&Answer>, room: &str) -> Vec<Cell> {
                 .and_then(|answer| answer.refused.clone())
                 .unwrap_or_else(|| facts.status.clone())
                 .into(),
-            note: facts.name.clone().into(),
+            note: if facts.reason.is_empty() {
+                facts.name.clone()
+            } else {
+                facts.reason.clone()
+            }
+            .into(),
             warn: !facts.ok || answer.is_some_and(|answer| answer.refused.is_some()),
         },
     ]

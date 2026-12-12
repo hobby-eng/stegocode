@@ -3,7 +3,7 @@
 
 use sha2::{Digest as _, Sha256};
 use slint::{Rgba8Pixel, SharedPixelBuffer};
-use stego_core::{Content, Cover, Mode, Notice, Settings};
+use stego_core::{AfterImage, Content, Cover, Mode, Notice, Settings};
 
 const THUMB: (u32, u32) = (180, 140);
 
@@ -28,6 +28,8 @@ pub struct Facts {
     pub after: String,
     /// "ready", or why the core does not take it.
     pub status: String,
+    /// The core's own words for why it does not take the photo; empty when it does.
+    pub reason: String,
     /// Whether the core takes it.
     pub ok: bool,
 }
@@ -71,7 +73,10 @@ pub fn load(name: String, bytes: Vec<u8>) -> Photo {
     };
     match Cover::new(bytes.clone()) {
         Ok(cover) => describe(&cover, &mut facts),
-        Err(e) => facts.status = short(&format!("{e:?}")),
+        Err(e) => {
+            facts.status = short(&format!("{e:?}"));
+            facts.reason = sentence(&e.to_string());
+        }
     }
     let mut thumb = None;
     if let Ok(image) = image::load_from_memory(&bytes) {
@@ -92,10 +97,15 @@ pub fn load(name: String, bytes: Vec<u8>) -> Photo {
 fn describe(cover: &Cover, facts: &mut Facts) {
     let info = cover.info();
     facts.dims = format!("{} × {}", info.width, info.height);
-    facts.format = format!("Baseline {}", info.subsampling);
+    // A greyscale photo has no chroma, so it cannot keep its length by moving chroma.
+    let coding = if info.components == 1 {
+        "Baseline greyscale".to_owned()
+    } else {
+        format!("Baseline {}", info.subsampling)
+    };
+    facts.format.clone_from(&coding);
     facts.container = format!(
-        "Baseline {} · Q {} · {} scan{}",
-        info.subsampling,
+        "{coding} · Q {} · {} scan{}",
         info.quality
             .map_or_else(|| "?".to_owned(), |q| q.to_string()),
         info.scans,
@@ -117,11 +127,41 @@ fn describe(cover: &Cover, facts: &mut Facts) {
     } else {
         ""
     };
-    facts.after = format!("{:?}{extra}{memory}", info.after_image);
+    facts.after = format!("{}{extra}{memory}", after_image(info.after_image));
     (facts.status, facts.ok) = match cover.writable() {
         Ok(()) => ("ready".into(), true),
-        Err(e) => (short(&format!("{e:?}")), false),
+        Err(e) => {
+            facts.reason = sentence(&e.to_string());
+            (short(&format!("{e:?}")), false)
+        }
     };
+}
+
+/// What follows the image, in words.
+fn after_image(after: AfterImage) -> &'static str {
+    match after {
+        AfterImage::Nothing => "Nothing",
+        AfterImage::Zeros => "Zeros",
+        AfterImage::SectorRest => "The rest of the camera's last sector (camera memory)",
+        AfterImage::SamsungRecords => "Samsung SEF records",
+        AfterImage::PhotoMechanic => "Photo Mechanic soft edits",
+        AfterImage::PixelDebug => "Pixel camera debug records",
+        AfterImage::HuaweiTrace => "Huawei camera trace",
+        AfterImage::OnePlusBuffer => "The rest of a OnePlus camera buffer",
+        AfterImage::AsFound => "Data kept as found",
+    }
+}
+
+/// The core's lower-case message as a sentence.
+fn sentence(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| {
+        format!(
+            "{}{}.",
+            first.to_uppercase(),
+            chars.as_str().trim_end_matches('.')
+        )
+    })
 }
 
 /// An error's name, short enough for the status column.
@@ -213,6 +253,7 @@ mod tests {
         let p = load("notes.txt".into(), b"not a photo".to_vec());
         assert!(!p.facts.ok);
         assert!(!p.facts.status.is_empty());
+        assert_eq!(p.facts.reason, "The file is not a readable JPEG photo.");
         assert!(p.thumb.is_none());
     }
 
@@ -228,6 +269,13 @@ mod tests {
         image::codecs::jpeg::JpegEncoder::new_with_quality(&mut grey, 90)
             .encode_image(&image)
             .unwrap();
+        let facts = load("grey.jpg".into(), grey.clone()).facts;
+        assert!(
+            facts.container.starts_with("Baseline greyscale · Q "),
+            "{}",
+            facts.container
+        );
+        assert_eq!(facts.after, "Nothing");
         let open = answer(&grey, &Settings::default());
         assert!(open.refused.is_none(), "{:?}", open.refused);
         assert!(!open.notices.is_empty());
