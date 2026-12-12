@@ -1,6 +1,6 @@
-//! The settings dialog and the typed settings: payload rate, cost tuning, PIM fields and the
-//! resets. A refused text stays on screen, marked with its reason, and the value in force stays
-//! what it was.
+//! The settings dialog and the typed settings: payload rate, cost tuning, PIM fields, worker
+//! threads and the resets. A refused text stays on screen, marked with its reason, and the value
+//! in force stays what it was.
 
 use super::*;
 use stego_core::{Tuning, TuningKey, WorkFactor};
@@ -9,10 +9,16 @@ use stego_core::{Tuning, TuningKey, WorkFactor};
 pub(super) const TUNING_FIELDS: [&str; 5] = ["mul0", "mul12", "mul21", "comp", "loop"];
 /// J-UNIWARD's published σ exponent, which changes nothing.
 pub(super) const PUBLISHED_SIGMA: i32 = -6;
+/// The most threads a job may name; the worker checks the same bound.
+pub(super) const MAX_THREADS: usize = 64;
+/// Each thread beyond the first takes about 1 MiB in the core's coder and a 1 MiB protected
+/// stack in a strict job. Together they may take at most a tenth of the free memory.
+const THREAD_BYTES: u64 = 2 * 1024 * 1024;
+const THREAD_SHARE: u64 = 10;
 
 /// The settings in force when the dialog opened, for Cancel.
 pub(super) struct Snapshot {
-    ints: [i32; 12],
+    ints: [i32; 13],
     tuning: SharedString,
 }
 
@@ -175,6 +181,39 @@ pub(super) fn distribution_options(photos: usize) -> Vec<String> {
     }
 }
 
+/// Threads for "Auto": the processor's cores, capped by free memory and by 64.
+pub(super) fn auto_threads(cores: usize, free_bytes: u64) -> usize {
+    let by_memory = free_bytes / THREAD_SHARE / THREAD_BYTES;
+    let by_memory = usize::try_from(by_memory.saturating_add(1)).unwrap_or(usize::MAX);
+    cores.min(by_memory).clamp(1, MAX_THREADS)
+}
+
+/// The thread picker's lines: Auto with its count, then every manual value.
+pub(super) fn thread_options(auto: usize) -> Vec<String> {
+    let plural = |n: usize| if n == 1 { "thread" } else { "threads" };
+    std::iter::once(format!("Auto · {auto} {}", plural(auto)))
+        .chain((1..=MAX_THREADS).map(|n| format!("{n} {}", plural(n))))
+        .collect()
+}
+
+/// Counts the cores and the free memory again and shows the automatic choice.
+pub(super) fn refresh_threads(ui: &Main) {
+    let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+    let free = secret_protection_core::available_memory().unwrap_or(0);
+    let auto = auto_threads(cores, free);
+    ui.set_auto_threads(i32::try_from(auto).unwrap_or(1));
+    ui.set_thread_options(names(thread_options(auto).into_iter()));
+}
+
+/// The threads a job uses: the automatic count, or the manual value.
+pub(super) fn workers(ui: &Main) -> usize {
+    match usize::try_from(ui.get_threads_i()) {
+        Ok(0) | Err(_) => usize::try_from(ui.get_auto_threads()).unwrap_or(1),
+        Ok(manual) => manual,
+    }
+    .clamp(1, MAX_THREADS)
+}
+
 fn field_texts(ui: &Main) -> [(&'static str, String); 5] {
     [
         ("mul0", ui.get_mul0_text().into()),
@@ -269,6 +308,7 @@ fn take(ui: &Main) -> Snapshot {
             ui.get_rate_thousandths(),
             ui.get_sigma_exponent(),
             ui.get_length_i(),
+            ui.get_threads_i(),
             ui.get_pim_i(),
             ui.get_level(),
             ui.get_decoy_pim(),
@@ -288,6 +328,7 @@ fn restore(ui: &Main, snapshot: &Snapshot) {
         rate,
         sigma,
         length,
+        threads,
         pim,
         level,
         dpim,
@@ -301,6 +342,7 @@ fn restore(ui: &Main, snapshot: &Snapshot) {
     ui.set_rate_thousandths(rate);
     ui.set_sigma_exponent(sigma);
     ui.set_length_i(length);
+    ui.set_threads_i(threads);
     ui.set_pim_i(pim);
     ui.set_level(level);
     ui.set_decoy_pim(dpim);
@@ -317,7 +359,8 @@ pub(super) fn reset_tuning(ui: &Main) {
 }
 
 /// The writing settings and both work-factor pairs as a fresh start shows them: a decoy under
-/// J-UNIWARD and grow1, the recommended rate, every photo needed, PIM 0 and memory level 0.
+/// J-UNIWARD and grow1, the recommended rate, every photo needed, automatic threads, PIM 0 and
+/// memory level 0.
 /// Passwords, texts and files are not settings and stay.
 pub(super) fn start(ui: &Main) {
     let work = WorkFactor::default();
@@ -329,6 +372,7 @@ pub(super) fn start(ui: &Main) {
     ui.set_rate_thousandths(i32::from(Rate::RECOMMENDED.thousandths()));
     ui.set_length_i(index(&Length::ALL, &Length::WhenNeeded));
     reset_tuning(ui);
+    ui.set_threads_i(0);
     for (pim, level) in [
         (
             Main::set_pim_i as fn(&Main, i32),
@@ -361,6 +405,7 @@ pub(super) fn wire(ui: &Main, state: &Rc<RefCell<State>>) {
         if ui.get_busy() {
             return;
         }
+        refresh_threads(&ui);
         opening.borrow_mut().settings_snapshot = Some(take(&ui));
         show_texts(&ui);
         note(&ui, "", false);
@@ -486,6 +531,22 @@ mod tests {
         for wrong in ["1024", "-1", "", "1.5", "x"] {
             assert!(parse_pim("pim", wrong).is_err(), "{wrong}");
         }
+    }
+
+    #[test]
+    fn automatic_threads_follow_the_cores_within_free_memory_and_64() {
+        let gib = 1024 * 1024 * 1024;
+        assert_eq!(auto_threads(8, 16 * gib), 8);
+        assert_eq!(auto_threads(128, 64 * gib), MAX_THREADS);
+        assert_eq!(auto_threads(0, 16 * gib), 1);
+        assert_eq!(auto_threads(16, 0), 1);
+        // 100 MiB free: a tenth is 10 MiB, room for 5 threads beyond the first.
+        assert_eq!(auto_threads(16, 100 * 1024 * 1024), 6);
+        let options = thread_options(6);
+        assert_eq!(options.len(), MAX_THREADS + 1);
+        assert_eq!(options[0], "Auto · 6 threads");
+        assert_eq!(options[1], "1 thread");
+        assert_eq!(options[MAX_THREADS], "64 threads");
     }
 
     #[test]

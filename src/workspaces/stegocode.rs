@@ -256,6 +256,7 @@ fn set_options(ui: &Main) {
             .unwrap_or(0);
         format!("{level} · {} MiB", kib / 1024)
     })));
+    settings::refresh_threads(ui);
     settings::start(ui);
 }
 
@@ -274,7 +275,7 @@ fn settings_of(ui: &Main, _photos: usize) -> Settings {
         length: pick(&Length::ALL, ui.get_length_i()),
         needed: (ui.get_spread() == 0).then(|| u8::try_from(ui.get_threshold()).unwrap_or(2)),
         tuning: settings::tuning(ui, cost_model),
-        ..Settings::default()
+        workers: settings::workers(ui),
     }
 }
 

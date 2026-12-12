@@ -131,6 +131,10 @@ export component Main inherits Window {
     in property <string> settings-note;
     in property <bool> settings-note-bad;
     // Distribution as one list: every photo, or any k of n; both pickers follow spread and k.
+    // Worker threads: index 0 is automatic, from cores and free memory; 1 to 64 are manual.
+    in property <[string]> thread-options: ["Auto"];
+    in-out property <int> threads-i: 0;
+    in-out property <int> auto-threads: 1;
     in property <[string]> distribution-options: ["All photos"];
     in-out property <int> distribution-i: 0;
     property <int> spread-pick: 0;
@@ -551,9 +555,9 @@ export component Main inherits Window {
         settings-dialog := SettingsDialog { width: parent.width; height: parent.height;
             depth: root.depth;
             mode-options: root.mode-options; distribution-options: root.distribution-options; model-options: root.model-options;
-            rule-options: root.rule-options; length-options: root.length-options; memory-options: root.memory-options;
+            rule-options: root.rule-options; length-options: root.length-options; thread-options: root.thread-options; memory-options: root.memory-options;
             mode-i <=> root.mode-i; distribution-i <=> root.distribution-i; model-i <=> root.model-i; rule-i <=> root.rule-i;
-            length-i <=> root.length-i; level <=> root.level; decoy-level <=> root.decoy-level;
+            length-i <=> root.length-i; threads-i <=> root.threads-i; level <=> root.level; decoy-level <=> root.decoy-level;
             rate-text <=> root.rate-text; sigma-text <=> root.sigma-text; mul0-text <=> root.mul0-text; mul12-text <=> root.mul12-text;
             mul21-text <=> root.mul21-text; comp-text <=> root.comp-text; loop-text <=> root.loop-text;
             pim-text <=> root.pim-text; decoy-pim-text <=> root.decoy-pim-text;

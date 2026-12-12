@@ -170,7 +170,8 @@ pub(super) fn job_of(ui: &Main, state: &State, operation: u8) -> Job {
         cost: usize::try_from(index(&CostModel::ALL, &settings.cost_model)).unwrap_or_default(),
         site: usize::try_from(index(&SiteRule::ALL, &settings.site_rule)).unwrap_or_default(),
         length: usize::try_from(index(&Length::ALL, &settings.length)).unwrap_or_default(),
-        rate: format!("{:.3}", f64::from(settings.rate.thousandths()) / 1000.0),
+        rate: settings::rate_text(settings.rate),
+        workers: settings.workers.to_string(),
         threshold: settings
             .needed
             .map_or_else(String::new, |needed| needed.to_string()),
@@ -213,6 +214,8 @@ fn active_memory_kib(job: &Job) -> Result<u32, String> {
 
 pub(super) fn start_job(ui: &Main, state: &mut State, output: PathBuf) -> Result<(), String> {
     ready_to_run(ui, state)?;
+    // Cores and free memory are counted again for an automatic thread count.
+    settings::refresh_threads(ui);
     ui.invoke_close_generator();
     passwords::hide_passwords(ui, state);
     let operation = operation(ui);

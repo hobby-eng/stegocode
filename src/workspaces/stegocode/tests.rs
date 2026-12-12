@@ -589,6 +589,15 @@ fn check_settings_dialog(ui: &Main) {
     ui.invoke_reset_tuning();
     assert_eq!(settings_of(ui, 3).tuning, stego_core::Tuning::default());
     assert_eq!(ui.get_mode_i(), 0);
+    // Threads: automatic by default, a manual value from the picker, automatic again on reset.
+    settings::refresh_threads(ui);
+    let auto = usize::try_from(ui.get_auto_threads()).unwrap_or(0);
+    assert!((1..=settings::MAX_THREADS).contains(&auto));
+    ui.set_threads_i(0);
+    assert_eq!(settings_of(ui, 1).workers, auto);
+    ui.set_threads_i(8);
+    assert_eq!(settings_of(ui, 1).workers, 8);
+    assert_eq!(actions::job_of(ui, &State::default(), 2).workers, "8");
     ui.invoke_reset_all_settings();
     let fresh = settings_of(ui, 3);
     assert_eq!(
@@ -609,6 +618,7 @@ fn check_settings_dialog(ui: &Main) {
         (0, 0, 0, 0)
     );
     assert_eq!(ui.get_rate_text(), "0.050");
+    assert_eq!(ui.get_threads_i(), 0);
     ui.invoke_done_settings();
     assert!(!ui.get_settings_visible() && dialog.borrow().settings_snapshot.is_none());
 }

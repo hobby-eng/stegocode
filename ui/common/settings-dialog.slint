@@ -41,12 +41,14 @@ export component SettingsDialog inherits Rectangle {
     in property <[string]> model-options;
     in property <[string]> rule-options;
     in property <[string]> length-options;
+    in property <[string]> thread-options;
     in property <[string]> memory-options;
     in-out property <int> mode-i;
     in-out property <int> distribution-i;
     in-out property <int> model-i;
     in-out property <int> rule-i;
     in-out property <int> length-i;
+    in-out property <int> threads-i;
     in-out property <int> level;
     in-out property <int> decoy-level;
     in-out property <string> rate-text;
@@ -150,9 +152,12 @@ export component SettingsDialog inherits Rectangle {
                             Field { width: root.column; label: "JPEG length policy";
                                 Picker { min-width: 0px; height: Theme.field-height; options: root.length-options; current <=> root.length-i; changed => { root.changed(); } }
                             }
-                            Field { width: root.column; label: "Cipher";
-                                ValueBox { height: Theme.field-height; text: "XChaCha20-Poly1305"; }
+                            Field { width: root.column; label: "Worker threads";
+                                Picker { min-width: 0px; height: Theme.field-height; options: root.thread-options; current <=> root.threads-i; changed => { root.changed(); } }
                             }
+                        }
+                        Field { label: "Cipher";
+                            ValueBox { height: Theme.field-height; text: "XChaCha20-Poly1305"; }
                         }
                     }
                     Section { text: "Password work factors"; }
