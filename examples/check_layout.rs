@@ -305,6 +305,12 @@ fn menus(ui: &Main, output: &Path) -> Result<()> {
     ui.invoke_show_shortcuts();
     save(ui, output, "keyboard-shortcuts.png")?;
     ui.invoke_hide_shortcuts();
+    ui.set_version(env!("CARGO_PKG_VERSION").into());
+    ui.set_licence(env!("CARGO_PKG_LICENSE").into());
+    ui.set_project_link(env!("CARGO_PKG_REPOSITORY").into());
+    ui.invoke_show_about();
+    save(ui, output, "about.png")?;
+    ui.invoke_hide_about();
     for (index, point) in std::env::args().skip(5).enumerate() {
         let (x, y) = point.split_once(',').ok_or("Expected x,y probe point")?;
         click(ui, x.parse()?, y.parse()?);

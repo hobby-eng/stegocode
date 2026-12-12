@@ -64,6 +64,13 @@ fn asynchronous_results_and_destination_keep_the_current_state()
     )))?;
     let ui = Main::new()?;
     assert_eq!(ui.get_capacity_unit(), 2);
+    set_about(&ui);
+    assert_eq!(ui.get_version(), env!("CARGO_PKG_VERSION"));
+    assert_eq!(ui.get_licence(), "MIT OR Apache-2.0");
+    assert_eq!(
+        ui.get_project_link(),
+        "https://github.com/hobby-eng/stegocode"
+    );
     ui.set_capacity_unit(1);
     #[cfg(target_os = "linux")]
     desktop::check_stale_drop(&ui)?;

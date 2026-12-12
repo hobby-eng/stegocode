@@ -192,6 +192,7 @@ pub(crate) fn create(
 ) -> Result<Workspace, slint::PlatformError> {
     let ui = Main::new()?;
     set_options(&ui);
+    set_about(&ui);
     ui.set_rows(ModelRc::new(VecModel::<PhotoRow>::default()));
     ui.set_count_text("No photos yet".into());
     ui.set_toast("Add photos to hide in or to read from".into());
@@ -320,6 +321,13 @@ fn index<T: PartialEq>(items: &[T], wanted: &T) -> i32 {
         .position(|item| item == wanted)
         .and_then(|at| i32::try_from(at).ok())
         .unwrap_or_default()
+}
+
+/// The package's own version, licence and project link, for About StegoCode.
+fn set_about(ui: &Main) {
+    ui.set_version(env!("CARGO_PKG_VERSION").into());
+    ui.set_licence(env!("CARGO_PKG_LICENSE").into());
+    ui.set_project_link(env!("CARGO_PKG_REPOSITORY").into());
 }
 
 /// The pickers' lists and the choice the window starts with: a decoy under J-UNIWARD and grow1.

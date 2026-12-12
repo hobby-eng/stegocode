@@ -4,7 +4,7 @@ import { ProtectedEditor, EditorTools, EditorGlyph, EditorLayout, EditorPosition
 export { EditorTools, EditorGlyph, EditorLayout, EditorPosition }
 import { DropRegion } from "common/drop-region.slint";
 // The StegoCode window: header, menu bar and the Hide and Recover workspace.
-import { Palette, SpinBox, CheckBox, ScrollView } from "std-widgets.slint";
+import { Palette, SpinBox, CheckBox, ScrollView, AboutSlint } from "std-widgets.slint";
 import { Theme } from "common/theme.slint";
 import { Cell, NoticeRow, NoticeBox, Picker, PassportRow, NumberField, ValueBox } from "common/widgets.slint";
 import { Action, MenuItem as MenuButton, Caption, Heading, Rule, Fact } from "common/controls.slint";
@@ -226,6 +226,14 @@ export component Main inherits Window {
     show-shortcuts() => { keys-popup.show(); }
     callback hide-shortcuts();
     hide-shortcuts() => { keys-popup.close(); }
+    // About StegoCode: version, licence and project link from the package, and the Slint credit.
+    in property <string> version;
+    in property <string> licence;
+    in property <string> project-link;
+    callback show-about();
+    show-about() => { about-popup.show(); }
+    callback hide-about();
+    hide-about() => { about-popup.close(); }
     callback clear-session();
     forward-focus: shortcuts;
     shortcuts := FocusScope {
@@ -336,6 +344,8 @@ export component Main inherits Window {
                         VerticalLayout { padding: 6px; spacing: 2px;
                             MenuButton { text: "Settings guide"; shortcut: "F1"; clicked => { help-menu.close(); Help.open-guide("guide"); } }
                             MenuButton { text: "Keyboard shortcuts"; clicked => { help-menu.close(); root.show-shortcuts(); } }
+                            Rule {}
+                            MenuButton { text: "About StegoCode"; clicked => { help-menu.close(); root.show-about(); } }
                         }
                     }
                 }
@@ -643,6 +653,38 @@ export component Main inherits Window {
                 ]: HorizontalLayout { spacing: 16px;
                     Text { width: 96px; text: row.keys; color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
                     Text { text: row.what; color: Theme.soft; font-size: 13px; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+                }
+            }
+        }
+    }
+    about-popup := PopupWindow { x: (root.width - 460px) / 2; y: Math.max(40px, (root.height - 520px) / 2); width: 460px;
+        close-policy: close-on-click-outside;
+        Rectangle { background: Theme.panel; border-radius: 8px; border-width: 1px; border-color: Theme.edge;
+            VerticalLayout { padding: 20px; spacing: 10px;
+                HorizontalLayout { spacing: 12px;
+                    VerticalLayout { alignment: center; Image { width: 32px; height: 32px; source: @image-url("assets/imgIconImage.svg"); } }
+                    VerticalLayout { alignment: center; spacing: 2px; horizontal-stretch: 1;
+                        Heading { text: "StegoCode"; font-size: 20px; }
+                        Caption { text: "Version " + root.version + " · development prototype"; }
+                    }
+                    VerticalLayout { alignment: start; Action { text: "Close"; width: 72px; clicked => { root.hide-about(); } } }
+                }
+                Text { text: "Hides encrypted text or a file in JPEG photos and recovers it. Each operation runs in a fresh isolated worker with strict memory protection."; color: Theme.soft; font-size: 12px; wrap: word-wrap; }
+                Caption { text: "Licence"; height: 18px; }
+                Text { text: root.licence; color: Theme.text; font-size: 13px; }
+                Caption { text: "Project"; height: 18px; }
+                // Selectable and copyable; nothing here opens a browser.
+                Rectangle { height: Theme.field-height; background: Theme.panel2; border-radius: Theme.radius-sm; border-width: 1px; border-color: Theme.line; clip: true;
+                    TextInput { x: 10px; width: parent.width - 20px; height: parent.height; text: root.project-link; read-only: true; single-line: true;
+                        color: Theme.text; font-size: 13px; vertical-alignment: center; selection-background-color: Theme.sel; selection-foreground-color: Theme.text;
+                        accessible-label: "Project link"; }
+                }
+                Text { text: "THIRD_PARTY_NOTICES.md in the source lists the libraries StegoCode uses and their licences."; color: Theme.muted; font-size: 11px; wrap: word-wrap; }
+                // Slint's own credit, as its royalty-free licence asks. A layer above it takes
+                // the clicks, so a stray click does not open a web page.
+                Rectangle { height: 104px;
+                    AboutSlint { width: parent.width; height: parent.height; }
+                    TouchArea {}
                 }
             }
         }
