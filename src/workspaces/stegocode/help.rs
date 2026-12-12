@@ -77,7 +77,7 @@ fn writing_topics() -> Vec<Topic> {
             "payload-rate",
             "Payload rate α",
             "Payload rate",
-            format!("Secret bits per non-zero JPEG coefficient. More gives more room but makes the photo easier to detect. Default {}; up to 0.05 is recommended, above 0.1 is riskier, above 0.2 is not recommended. Range {}–{}.", settings::rate_text(Rate::RECOMMENDED), settings::rate_text(Rate::MIN), settings::rate_text(Rate::MAX)),
+            format!("Record bits per non-zero AC coefficient. With decoy pads the decoy record to this size; the secret takes about 5 % of its bits. More gives more room but makes the photo easier to detect. Default {}; up to 0.05 is recommended, above 0.1 is riskier, above 0.2 is not recommended. Range {}–{}.", settings::rate_text(Rate::RECOMMENDED), settings::rate_text(Rate::MIN), settings::rate_text(Rate::MAX)),
         ),
         topic(
             "sigma",
