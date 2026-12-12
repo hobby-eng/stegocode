@@ -66,9 +66,23 @@ pub(super) fn enter(ui: &Main, state: &mut State, memory_check: Result<(), Strin
         ui.invoke_show_memory_preparation();
         return;
     }
+    // Taken before any field exists: no hibernation image while the session holds secrets.
+    #[cfg(any(target_os = "macos", windows))]
+    let awake = match secret_protection_core::KeepAwake::new("StegoCode has a session open") {
+        Ok(hold) => hold,
+        Err(error) => {
+            let error = format!("Cannot keep the system awake while secrets are open: {error}");
+            ui.set_toast(error.into());
+            return;
+        }
+    };
     match Fields::new() {
         Ok(fields) => {
             state.fields = Some(fields);
+            #[cfg(any(target_os = "macos", windows))]
+            {
+                state.awake = Some(awake);
+            }
             ui.set_toast("Add carrier photos to begin".into());
             show_protection(ui, state);
             load_arguments(ui, state);
@@ -92,6 +106,10 @@ pub(super) fn clear(ui: &Main, state: &mut State) {
     ui.invoke_close_generator();
     passwords::hide_passwords(ui, state);
     state.fields = None;
+    #[cfg(any(target_os = "macos", windows))]
+    {
+        state.awake = None;
+    }
     state.load_epoch = state.load_epoch.wrapping_add(1);
     ui.set_session_epoch(ui.get_session_epoch().wrapping_add(1));
     state.additional = None;

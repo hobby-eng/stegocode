@@ -145,9 +145,7 @@ fn read_payload(path: &Path, reserved: &mut u64, budget: u64) -> Result<(Secret,
         return Err("The photos and payload exceed the input-memory budget.".into());
     }
     let length = usize::try_from(expected).map_err(|error| error.to_string())?;
-    let mut bytes = Secret::try_zeroed(length)
-        .and_then(|b| b.require(crate::security::GUARANTEES))
-        .map_err(|e| e.to_string())?;
+    let mut bytes = crate::security::zeroed(length)?;
     file.read_exact(bytes.as_mut_bytes())
         .map_err(|error| error.to_string())?;
     if file.metadata().map_err(|error| error.to_string())?.len() != expected {

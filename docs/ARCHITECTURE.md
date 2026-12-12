@@ -146,6 +146,104 @@ compromise within an operation or conceal process creation from the OS.
 Recovered secret files bypass the file broker: the protected window publishes them through a
 `WritableFolder` capability granted before isolation. Results use new paths without overwriting.
 
+## Windows and macOS
+
+Every protection comes from Secret Protection Core (SPC) 0.4.1. Each one it offers on a system is
+on where it applies; the tables say why any other is off. What SPC lacks is a request for SPC, not
+code of StegoCode's own. Where a required protection cannot be met, StegoCode refuses the operation
+and says why.
+
+Result today: on Windows and macOS the window builds and runs, takes photos by drop and dialog, and
+refuses secret entry, because SPC 0.4.1 offers no call that gives the window the protections Linux
+gives it. The worker's settings below are in place for the day the window's are.
+
+### The window
+
+| Protection                           | Linux                                             | Windows                                                                                                             | macOS                                                                                                  |
+| ------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| No swap for the window's memory      | On: SPC's no-swap scope (`restart_without_swap`)  | Refused: SPC answers `Unsupported`, and the page file may be unencrypted. SPC request                               | Refused: SPC answers `Unsupported`. macOS encrypts swap, which is not the same as no swap. SPC request |
+| Core dumps off                       | On: both core limits 0, not dumpable, read back   | Refused: `core_dumps_off` is false, as error reports hold stacks and registers. SPC request                         | Refused: SPC sets the core limit only inside its isolation (see below). SPC request                    |
+| Other programs cannot read memory    | On: not dumpable                                  | Refused: SPC sets the access lists and checks for a debugger only inside its isolation. SPC request                 | Refused: SPC's `PT_DENY_ATTACH` and signature check run only inside its isolation. SPC request         |
+| Untraced at startup                  | On: `TracerPid` read twice                        | Refused with the row above                                                                                          | Refused with the row above                                                                             |
+| A fresh memory after the checks      | On: one `fork` before any thread                  | Not applicable: reading is kept out by access lists, not by a new address space                                     | Not applicable: reading is kept out by the signature, not by a new address space                       |
+| Root or administrator start refused  | On                                                | Off: not checked yet. SPC request                                                                                   | Off: not checked yet. SPC request                                                                      |
+| Lock limit checked before a job      | On: the soft `RLIMIT_MEMLOCK`                     | On: `lockable_bytes` reads no limit, as each buffer grows the working set; the worker refuses a page it cannot lock | On: `lockable_bytes` where a limit is set; else the worker refuses a page it cannot lock               |
+| Memory preparation                   | On: `pkexec` or `sudo` opens a new window         | Not needed: no lock limit to raise                                                                                  | Off: the window says to start StegoCode from a shell with a higher `ulimit -l`                         |
+| No sleep while a session is open     | Off: Linux kept as it was                         | On: `KeepAwake`, a `PowerRequestSystemRequired` request                                                             | On: `KeepAwake`, a `PreventUserIdleSystemSleep` assertion                                              |
+| Stop signals wipe and end the window | Off: no cleanup path through the event loop yet   | Off: as Linux; SPC takes no `WM_ENDSESSION`, which a window gets instead. SPC request                               | Off: as Linux                                                                                          |
+| Screen capture excluded              | Off: planned for the session (below)              | Off: SPC has no `SetWindowDisplayAffinity` call. SPC request                                                        | Off: SPC has no `NSWindow.sharingType` call. SPC request                                               |
+| Inherited descriptors closed         | Off: the window also runs inside Medley's process | Not applicable                                                                                                      | Off: as Linux                                                                                          |
+
+SPC's isolation (`Isolation::enter`) stays off in the window on every system, as it would break
+what the window is for. On Windows it lowers the integrity level, which keeps drops from Explorer
+out, and puts the process in a job that refuses clipboard writes and new processes, the worker's
+included. On macOS its sandbox shuts the pasteboard, drops, the open and save panels and file
+writes. So the strict isolation is the Core worker's, which holds the secrets during a job and has
+no window, while drops, the clipboard and the file dialogs stay in the window under the other
+protections. Copy and paste of the profile line and photo drops work on Windows and macOS today;
+password copy and paste wait for secret entry.
+
+### Secret buffers
+
+| Measure                                | Linux                         | Windows                                                    | macOS                                                                                                      |
+| -------------------------------------- | ----------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Locked pages (`Guarantee::Locked`)     | On: `mlock`                   | On: `VirtualLock`, the working set grown for each buffer   | On: `mlock`                                                                                                |
+| Out of dumps (`Guarantee::OutOfDumps`) | On: `MADV_DONTDUMP`           | On: each region registered with Windows Error Reporting    | On as the process's core limits 0, as stego-core's strict mode requires: macOS keeps no page out of a dump |
+| Out of children                        | On                            | On: a new process has its own address space                | On: `minherit`                                                                                             |
+| Zeroing allocator, strict work         | On                            | On                                                         | On                                                                                                         |
+| `ClosedSecret` between uses            | Off: the fields stay `Secret` | Off: as Linux; closing a locked page on Windows unlocks it | Off: as Linux                                                                                              |
+
+### The Core worker
+
+Options (`Options`):
+
+| Option                                               | Linux | Windows                      | macOS                        |
+| ---------------------------------------------------- | ----- | ---------------------------- | ---------------------------- |
+| `refuse_file_locks`, `refuse_sendmsg`                | On    | Not offered                  | Not offered                  |
+| `signals_to_self_only`                               | On    | Not offered                  | Not offered                  |
+| `leave_terminal`                                     | On    | Not offered                  | On                           |
+| `limit_memory`                                       | On    | On                           | Not offered                  |
+| `refuse_dynamic_code`, `microsoft_signed_only`       | -     | On                           | Not offered                  |
+| `lock_all_memory`                                    | Off   | Not offered                  | Not offered                  |
+| `all_threads`, `enter_with_folders` (`FolderWrites`) | Off   | Off: a worker writes no file | Off: a worker writes no file |
+
+Linux leaves `lock_all_memory` off: the strict mode locks each page a secret goes in, and locking
+the whole worker would charge every page against the lock limit.
+
+Required protections (`Protection`), each confirmed before a secret is sent:
+
+| Protection                                                      | Linux                               | Windows                                     | macOS                                                                                  |
+| --------------------------------------------------------------- | ----------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `NoCoreDumps`                                                   | Required                            | Not offered: error reports hold stacks      | Required                                                                               |
+| `NoMemoryReading`                                               | Required                            | Required: access lists and no debugger      | Required: needs a hardened-runtime signature, so an unsigned build refuses             |
+| `NoNewSockets`                                                  | Required                            | Required: AppContainer without capabilities | Required                                                                               |
+| `NoFileChanges`                                                 | Required                            | Not offered: a low label may still write    | Required                                                                               |
+| `NoNewPrograms`                                                 | Required                            | Required                                    | Required; SPC 0.4.1 reads it `Unknown` (no probe), so a worker is refused. SPC request |
+| `NoControllingTerminal`                                         | Required                            | Not offered                                 | Required                                                                               |
+| `MemoryLimited`                                                 | Required                            | Required: a job's memory limit              | Not offered                                                                            |
+| `FileLocksRefused`, `SendmsgRefused`, `SignalsToSelfOnly`       | Required                            | Not offered                                 | Not offered                                                                            |
+| `LowIntegrity`, `DynamicCodeRefused`, `MicrosoftSignedOnly`     | -                                   | Required                                    | Not offered                                                                            |
+| `SpeculationLimited`, `NoPlantedLibraries`, `DesktopRestricted` | Not required (Linux kept as it was) | Required                                    | Not offered                                                                            |
+| `EmptyNetwork`, `SignalsWithinLayer`, `MemoryLocked`            | Not required (Linux kept as it was) | Not offered                                 | Not offered                                                                            |
+
+On Windows the worker's program and its libraries must be readable and runnable by ALL RESTRICTED
+APPLICATION PACKAGES (`S-1-15-2-2`), as files under Program Files are, and a release links the C
+runtime statically or ships it where that holds. On macOS a release is signed with
+`codesign --options runtime`.
+
+### Requests for SPC
+
+1. Calls for the window without full isolation, each read back: core dumps off (macOS core limits;
+   Windows error reports without the heap), other programs kept from the memory (Windows access
+   lists and debugger check; macOS `PT_DENY_ATTACH` with the signature check), and a root or
+   administrator check.
+2. Swap: a per-process stand-in for the no-swap scope, or a read-back that the page file (Windows)
+   or swap (macOS) is encrypted, if encrypted swap is to count instead.
+3. A probe for `NoNewPrograms` on macOS.
+4. Screen-capture exclusion for a window: `SetWindowDisplayAffinity` with
+   `WDA_EXCLUDEFROMCAPTURE`, and `NSWindow.sharingType`.
+5. End-of-session messages for a window on Windows (`WM_QUERYENDSESSION`, `WM_ENDSESSION`).
+
 ## Session
 
 | Event         | Required transition                                                                            |

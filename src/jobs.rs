@@ -324,12 +324,18 @@ fn worker_options(cap: u16) -> Options {
         .signals_to_self_only()
         .leave_terminal();
 
+    // SPC's sandbox takes no other option on macOS.
+    #[cfg(target_os = "macos")]
+    let options = options.leave_terminal();
+
     #[cfg(windows)]
     let options = options.refuse_dynamic_code().microsoft_signed_only();
 
     options
 }
 
+/// Every protection SPC 0.4.1 confirms for a worker on the system; docs/ARCHITECTURE.md,
+/// "Windows and macOS", says why each other one is left out.
 fn required_protections() -> &'static [Protection] {
     use Protection as P;
 
@@ -347,6 +353,8 @@ fn required_protections() -> &'static [Protection] {
         P::NoControllingTerminal,
     ];
 
+    // SPC 0.4.1 has no probe for NoNewPrograms on macOS and reads it Unknown, so a worker there
+    // is refused until it has one; NoMemoryReading needs the hardened runtime's signature.
     #[cfg(target_os = "macos")]
     return &[
         P::NoCoreDumps,
@@ -354,6 +362,7 @@ fn required_protections() -> &'static [Protection] {
         P::NoNewSockets,
         P::NoFileChanges,
         P::NoNewPrograms,
+        P::NoControllingTerminal,
     ];
 
     #[cfg(windows)]
@@ -365,6 +374,9 @@ fn required_protections() -> &'static [Protection] {
         P::DynamicCodeRefused,
         P::MicrosoftSignedOnly,
         P::MemoryLimited,
+        P::SpeculationLimited,
+        P::NoPlantedLibraries,
+        P::DesktopRestricted,
     ];
 
     #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]

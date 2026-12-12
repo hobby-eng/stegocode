@@ -85,7 +85,7 @@ pub(super) fn limits_text() -> String {
 }
 
 pub(super) fn check_work(kib: u32) -> Result<(), String> {
-    let minimum = u64::from(kib) * 1024 + 32 * MIB;
+    let minimum = super::needed(kib);
     if limits()?.rlim_cur < minimum {
         return Err(format!(
             "Locked-memory limit too low: this work factor needs at least {} MiB plus payload buffers. Prepare memory (also in Advanced > Tools) opens a new window with a higher limit. SPC remains strict.",

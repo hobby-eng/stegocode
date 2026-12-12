@@ -132,6 +132,10 @@ struct State {
     running: Option<Running>,
     /// The last full self-test's report, for Copy report; public check names only.
     self_test_report: String,
+    /// Keeps a Windows or macOS system awake while the session is open, so that no hibernation
+    /// image takes its secrets to the disk.
+    #[cfg(any(target_os = "macos", windows))]
+    awake: Option<secret_protection_core::KeepAwake>,
 }
 
 /// Keeps the native window and its event pumps alive for exactly one session.
