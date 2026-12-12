@@ -3,7 +3,7 @@
 
 use sha2::{Digest as _, Sha256};
 use slint::{Rgba8Pixel, SharedPixelBuffer};
-use stego_core::{Cover, Notice, Settings};
+use stego_core::{Content, Cover, Mode, Notice, Settings};
 
 const THUMB: (u32, u32) = (180, 140);
 
@@ -158,10 +158,13 @@ pub fn answer(bytes: &[u8], settings: &Settings) -> Answer {
     match Cover::new(bytes.to_vec()) {
         Ok(cover) => {
             let c = cover.capacity(settings);
+            let notices = cover.notices(settings);
+            // Every photo the settings take carries at least one notice: none means a refusal.
+            let refused = notices.is_empty().then(|| refusal(&cover, settings));
             Answer {
                 memory: format!("about {:.1} GB", c.memory_bytes as f64 / 1e9),
-                notices: cover.notices(settings),
-                refused: None,
+                notices,
+                refused,
             }
         }
         Err(e) => Answer {
@@ -169,6 +172,21 @@ pub fn answer(bytes: &[u8], settings: &Settings) -> Answer {
             notices: Vec::new(),
             refused: Some(format!("{e:?}")),
         },
+    }
+}
+
+/// Why `settings` refuse a photo that opens: the core's own reason, from a one-byte trial fit.
+fn refusal(cover: &Cover, settings: &Settings) -> String {
+    let trial = || -> Result<(), stego_core::StegoError> {
+        let probe = Content::text("x")?;
+        let decoy = (settings.mode != Mode::Standard)
+            .then(|| Content::text("x"))
+            .transpose()?;
+        stego_core::fit(&[cover], settings, &probe, decoy.as_ref()).map(drop)
+    };
+    match trial() {
+        Err(error) => format!("Refused under these settings: {error}"),
+        Ok(()) => "Refused under these settings".into(),
     }
 }
 
@@ -196,6 +214,37 @@ mod tests {
         assert!(!p.facts.ok);
         assert!(!p.facts.status.is_empty());
         assert!(p.thumb.is_none());
+    }
+
+    #[test]
+    fn a_photo_the_settings_refuse_names_the_reason_instead_of_no_notices() {
+        // A greyscale photo opens, but cannot keep its length: only chroma can make that up.
+        let mut random = 7_u32;
+        let image = image::GrayImage::from_fn(64, 64, |_, _| {
+            random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            image::Luma([random.to_le_bytes()[2]])
+        });
+        let mut grey = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut grey, 90)
+            .encode_image(&image)
+            .unwrap();
+        let open = answer(&grey, &Settings::default());
+        assert!(open.refused.is_none(), "{:?}", open.refused);
+        assert!(!open.notices.is_empty());
+        let kept_length = Settings {
+            length: stego_core::Length::Always,
+            ..Settings::default()
+        };
+        let refused = answer(&grey, &kept_length);
+        assert!(refused.notices.is_empty());
+        assert!(
+            refused
+                .refused
+                .as_deref()
+                .is_some_and(|reason| reason.starts_with("Refused under these settings")),
+            "{:?}",
+            refused.refused
+        );
     }
 
     #[test]

@@ -236,11 +236,15 @@ pub fn photo(facts: &Facts, answer: Option<&Answer>, room: &str) -> Vec<Cell> {
             answer.map_or_else(|| pending.to_owned(), notices),
             "What the program tells the person.",
         ),
+        // A photo that opens may still be refused by the settings in force: that reason wins.
         Cell {
             label: "Status".into(),
-            value: facts.status.clone().into(),
+            value: answer
+                .and_then(|answer| answer.refused.clone())
+                .unwrap_or_else(|| facts.status.clone())
+                .into(),
             note: facts.name.clone().into(),
-            warn: !facts.ok,
+            warn: !facts.ok || answer.is_some_and(|answer| answer.refused.is_some()),
         },
     ]
 }
