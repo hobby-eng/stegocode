@@ -348,17 +348,12 @@ fn hide(
     if let Some((bytes, _)) = data.decoy {
         let _ = writeln!(report, "Decoy payload: {bytes} bytes.");
     }
+    digest_lines(&mut report, "Main payload", &data.secret_sha256);
+    if let Some((_, digest)) = &data.decoy {
+        digest_lines(&mut report, "Decoy payload", digest);
+    }
     for (index, file) in data.files.iter().enumerate() {
-        let _ = writeln!(
-            report,
-            "Photo {} · {} coefficient changes · {} chroma changes",
-            index + 1,
-            file.changes,
-            file.chroma_changes
-        );
-        for notice in &file.notices {
-            let _ = writeln!(report, "  {}", notice_line(*notice));
-        }
+        file_lines(&mut report, &format!("Photo {}", index + 1), file);
     }
     locking(&mut report, data.locking);
     let files = hidden
@@ -395,6 +390,16 @@ fn reveal(
                 data.files.len(),
                 data.other_sets
             );
+            if data.other_sets > 0 {
+                let _ = writeln!(
+                    report,
+                    "  The password also opened records outside this set: read their photos apart to see them."
+                );
+            }
+            digest_lines(&mut report, "Recovered message", &data.sha256);
+            for (index, _, record) in &data.files {
+                let _ = writeln!(report, "Photo {} · {}", index + 1, record_line(record));
+            }
             locking(&mut report, data.locking);
             let content = result.content();
             // The stored name goes straight into protected pages, never an ordinary string.
@@ -455,19 +460,14 @@ fn extend(
         .map_err(|error| error.to_string())?;
     let data = extended.report();
     let mut report = format!(
-        "Read-back verified photo {} · {} parts required · {} distinct parts at hand.\n",
-        data.set.number, data.set.needed, data.set.numbers
+        "Read-back verified the new photo, number {}, with the photos given.\n",
+        data.set.number
     );
-    if let Some(behind) = data.behind {
-        let _ = writeln!(
-            report,
-            "Inner set: part {} · {} parts required.",
-            behind.number, behind.needed
-        );
+    membership_lines(&mut report, "Set", &data.set);
+    if let Some(behind) = &data.behind {
+        membership_lines(&mut report, "Secret behind the decoy", behind);
     }
-    for notice in &data.file.notices {
-        let _ = writeln!(report, "{}", notice_line(*notice));
-    }
+    file_lines(&mut report, "New photo", &data.file);
     let files = vec![OutputFile::new(
         &format!("photo-{:03}.jpg", data.set.number),
         extended.file(),
@@ -489,6 +489,64 @@ fn self_test(test: core::SelfTest) -> Result<Outcome, String> {
         Ok(Outcome::report(report))
     } else {
         Err(report)
+    }
+}
+
+/// A message's SHA-256 for the person to compare. A short message can be guessed from it, so it
+/// is shown only in this report and never logged.
+fn digest_lines(report: &mut String, label: &str, digest: &core::Digest) {
+    let _ = writeln!(report, "{label} SHA-256: {}", digest.hex());
+}
+
+/// One record as written or read: its layer, rule, part and size, and its key stretch.
+fn record_line(record: &core::RecordReport) -> String {
+    format!(
+        "{} record · {} · part {} of {} · {} message bytes · key stretch {} MiB, {} passes",
+        record.layer.name(),
+        record.site_rule.name(),
+        u32::from(record.part) + 1,
+        record.parts,
+        record.part_bytes,
+        record.kdf_memory_kib / 1024,
+        record.kdf_passes
+    )
+}
+
+/// One written photo: its changes, the rate it reached, each record and each notice.
+fn file_lines(report: &mut String, label: &str, file: &core::FileReport) {
+    let _ = writeln!(
+        report,
+        "{label} · {} coefficient changes · {} chroma changes · {:.3} bits per non-zero AC",
+        file.changes, file.chroma_changes, file.bits_per_nonzero_ac
+    );
+    let _ = writeln!(report, "  {}", record_line(&file.secret));
+    if let Some(decoy) = &file.decoy {
+        let _ = writeln!(report, "  {}", record_line(decoy));
+    }
+    if let Some(free) = file.free_changes {
+        let _ = writeln!(
+            report,
+            "  {free} changes free to move either way carry the secret"
+        );
+    }
+    for notice in &file.notices {
+        let _ = writeln!(report, "  {}", notice_line(*notice));
+    }
+}
+
+/// The new photo's place in one set, and what the photos given say about the others.
+fn membership_lines(report: &mut String, label: &str, set: &core::Membership) {
+    let _ = writeln!(
+        report,
+        "{label}: number {} · any {} of the {} different numbers at hand open it · highest number issued {}",
+        set.number, set.needed, set.numbers, set.issued
+    );
+    if set.at_hand {
+        let _ = writeln!(
+            report,
+            "  A photo with number {} was among those given: the new photo holds the same part, and the two count as one.",
+            set.number
+        );
     }
 }
 
@@ -591,6 +649,77 @@ mod tests {
         Notice::KeptAsFound,
         Notice::SuspectRecord,
     ];
+
+    fn record(layer: core::Layer) -> core::RecordReport {
+        core::RecordReport {
+            layer,
+            site_rule: core::SiteRule::Grow1,
+            body_bytes: 64,
+            record_bits: 700,
+            part: 1,
+            parts: 3,
+            part_bytes: 12,
+            kdf_memory_kib: 128 * 1024,
+            kdf_passes: 3,
+        }
+    }
+
+    #[test]
+    fn the_reports_give_each_record_and_the_set_numbers() {
+        let file = core::FileReport {
+            photo: core::PhotoInfo {
+                width: 64,
+                height: 64,
+                components: 3,
+                subsampling: "4:2:0",
+                quality: Some(90),
+                scans: 1,
+                restart_interval: 0,
+                nonzero_ac: 900,
+                file_bytes: 4000,
+                extra_images: 0,
+                after_image: core::AfterImage::Nothing,
+                camera_memory: false,
+            },
+            sites: 1000,
+            changes: 9,
+            chroma_changes: 2,
+            notices: vec![Notice::KeepOriginalPrivate, Notice::SameLength],
+            free_changes: Some(7),
+            bits_per_nonzero_ac: 0.0484,
+            secret: record(core::Layer::Hidden),
+            decoy: Some(record(core::Layer::Decoy)),
+        };
+        let mut report = String::new();
+        file_lines(&mut report, "Photo 1", &file);
+        assert!(report.starts_with(
+            "Photo 1 · 9 coefficient changes · 2 chroma changes · 0.048 bits per non-zero AC\n"
+        ));
+        let hidden = format!(
+            "  {} record · grow1 · part 2 of 3 · 12 message bytes · key stretch 128 MiB, 3 passes\n",
+            core::Layer::Hidden.name()
+        );
+        assert!(report.contains(&hidden), "{report}");
+        assert!(report.contains(&format!("  {} record", core::Layer::Decoy.name())));
+        assert!(report.contains("  7 changes free to move either way carry the secret\n"));
+        assert!(report.contains(&notice_line(Notice::SameLength)));
+        let mut set = String::new();
+        let mut membership = core::Membership {
+            number: 2,
+            at_hand: false,
+            needed: 2,
+            numbers: 3,
+            issued: 4,
+        };
+        membership_lines(&mut set, "Set", &membership);
+        assert_eq!(
+            set,
+            "Set: number 2 · any 2 of the 3 different numbers at hand open it · highest number issued 4\n"
+        );
+        membership.at_hand = true;
+        membership_lines(&mut set, "Set", &membership);
+        assert!(set.ends_with("and the two count as one.\n"));
+    }
 
     #[test]
     fn every_known_notice_has_its_own_title_and_text() {
