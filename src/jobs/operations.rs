@@ -27,11 +27,16 @@ pub(super) fn run(
 ) -> Result<Outcome, String> {
     stop.check()?;
     let strict = request.job.strict && (1..=5).contains(&request.job.operation);
+    let locked = !request.job.without_lock;
     let work = || execute(request, budget.saturating_sub(frame_bytes as u64), stop);
-    if strict {
+    if strict && locked {
         // The inner result is the operation or its ordinary error. The outer result records
         // whether Core could provide its strict memory guarantees.
         core::strict(|| Ok(work())).map_err(|error| error.to_string())?
+    } else if strict {
+        // Without the lock, by the person's choice: SPC's own strict work with every other
+        // guarantee, which Core's jobs take as their host's and require of each page.
+        crate::security::strict(work)?
     } else {
         work()
     }
@@ -564,10 +569,8 @@ fn locking(report: &mut String, status: Locking) {
     let host_frames = protect::unlocked_counts();
     let _ = writeln!(
         report,
-        "Core memory checks: secrets locked {} · KDF workspace locked {} · core dumps disabled {}.",
-        yes_no(status.secrets),
-        yes_no(status.stretch),
-        yes_no(status.no_core_dumps)
+        "{}",
+        memory_checks(status, crate::security::lock_required())
     );
     if host_frames.buffers != 0 {
         let _ = writeln!(
@@ -575,6 +578,21 @@ fn locking(report: &mut String, status: Locking) {
             "The worker has used protected buffers beyond its locking budget."
         );
     }
+}
+
+/// The report's line on memory; it names a run without locked memory first.
+fn memory_checks(status: Locking, locked: bool) -> String {
+    format!(
+        "Core memory checks: {}secrets locked {} · KDF workspace locked {} · core dumps disabled {}.",
+        if locked {
+            ""
+        } else {
+            "locked memory off by your choice for this run · "
+        },
+        yes_no(status.secrets),
+        yes_no(status.stretch),
+        yes_no(status.no_core_dumps)
+    )
 }
 
 fn yes_no(value: bool) -> &'static str {
@@ -743,6 +761,23 @@ mod tests {
         membership.at_hand = true;
         membership_lines(&mut set, "Set", &membership);
         assert!(set.ends_with("and the two count as one.\n"));
+    }
+
+    #[test]
+    fn a_run_without_locked_memory_says_so_in_every_memory_line() {
+        let status = Locking {
+            secrets: true,
+            stretch: false,
+            no_core_dumps: true,
+        };
+        assert_eq!(
+            memory_checks(status, true),
+            "Core memory checks: secrets locked yes · KDF workspace locked no · core dumps disabled yes."
+        );
+        assert_eq!(
+            memory_checks(status, false),
+            "Core memory checks: locked memory off by your choice for this run · secrets locked yes · KDF workspace locked no · core dumps disabled yes."
+        );
     }
 
     #[test]

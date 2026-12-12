@@ -217,6 +217,7 @@ fn write_job(writer: &mut Writer<'_>, job: &Job) -> Result<(), WireError> {
     writer.byte(job.memory)?;
     writer.byte(job.decoy_memory)?;
     writer.flag(job.strict)?;
+    writer.flag(job.without_lock)?;
     writer.flag(job.use_decoy)?;
     writer.flag(job.behind)?;
     writer.byte(job.payload_kind)?;
@@ -241,6 +242,7 @@ fn read_job(reader: &mut Reader<'_>) -> Result<Job, WireError> {
         memory: reader.byte()?,
         decoy_memory: reader.byte()?,
         strict: reader.flag()?,
+        without_lock: reader.flag()?,
         use_decoy: reader.flag()?,
         behind: reader.flag()?,
         payload_kind: reader.byte()?,
@@ -459,8 +461,17 @@ mod tests {
             strict: true,
             ..Job::default()
         };
+        // The default keeps locked memory; the person's choice to go without crosses the wire.
+        assert!(!job.without_lock);
+        let unlocked = Job {
+            without_lock: true,
+            ..Job::default()
+        };
+        let frame = pack_request(&unlocked, &inputs, 4096, 512).unwrap();
+        assert!(unpack_request(frame.as_bytes()).unwrap().job.without_lock);
         let frame = pack_request(&job, &inputs, 4096, 512).unwrap();
         let request = unpack_request(frame.as_bytes()).unwrap();
+        assert!(!request.job.without_lock);
         assert_eq!(request.job.operation, 2);
         assert_eq!(request.budget_mib, 512);
         assert_eq!(request.job.memory, 7);

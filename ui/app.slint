@@ -31,6 +31,10 @@ export component Main inherits Window {
     in property <bool> memory-preparing;
     property <int> preparation-mib: 1024;
     callback prepare-memory(int);
+    // The person may go on without locked memory for this run; never the default.
+    in property <bool> memory-unlocked;
+    in property <string> unlocked-warning;
+    callback continue-without-lock();
     callback show-memory-preparation();
     in-out property <bool> memory-prompt-visible;
     show-memory-preparation() => { root.memory-prompt-visible = true; memory-popup.show(); }
@@ -607,6 +611,7 @@ export component Main inherits Window {
                             }
                             Text { text: root.toast; color: Theme.soft; wrap: word-wrap; font-size: 11px; }
                             if !root.protected: Text { text: root.protection; color: Theme.bad; wrap: word-wrap; font-size: 11px; }
+                            if root.memory-unlocked: Text { text: "Locked memory is off for this run, by your choice."; color: Theme.warn; wrap: word-wrap; font-size: 11px; }
                         }
                     }
                 }
@@ -734,8 +739,12 @@ export component Main inherits Window {
                 Text { text: "Opens StegoCode with the requested memory limit. System authorization is requested only if needed. SPC protection checks remain required; system settings stay unchanged."; color: Theme.soft; wrap: word-wrap; }
                 Text { text: "This window closes automatically after StegoCode is ready. If authorization or startup fails, this window stays open. Photos and passwords are not transferred."; color: Theme.soft; wrap: word-wrap; }
                 Text { text: root.memory-result; color: Theme.text; wrap: word-wrap; }
+                Rule {}
+                HelpLabel { text: "Or continue without locked memory"; topic: "locked-memory"; }
+                Text { text: root.unlocked-warning; color: Theme.soft; wrap: word-wrap; }
                 HorizontalLayout { spacing: 12px;
                     Action { text: "Close"; available: !root.memory-preparing; clicked => { root.hide-memory-preparation(); } }
+                    Action { text: "Continue without locked memory"; available: !root.memory-preparing && !root.busy; clicked => { root.continue-without-lock(); } }
                     Action { text: "Continue to StegoCode"; primary: true; available: !root.memory-preparing && !root.busy; clicked => { root.prepare-memory(root.preparation-mib); } }
                 }
             }

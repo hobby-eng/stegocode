@@ -83,6 +83,11 @@ impl Service {
             return Err("The worker already owns an operation.".into());
         }
         let request = wire::unpack_request(bytes)?;
+        // The person's choice for this run, before the request's secrets are copied. The worker
+        // serves this one job and ends.
+        if request.job.without_lock {
+            crate::security::go_on_without_lock();
+        }
         let budget = self.initial_budget.min(u64::from(request.budget_mib) * MIB);
         let limit = frame_limit(budget);
 
@@ -151,5 +156,42 @@ fn response(result: Result<Outcome, String>, limit: usize) -> Secret {
         Ok(reply) => reply,
         Err(error) => wire::pack_response(Err(error), CONTROL_LIMIT)
             .unwrap_or_else(|_| Secret::with_capacity(0)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::jobs::{Inputs, Job};
+
+    /// Going on without locked memory changes the whole worker process, so the check runs in a
+    /// child of the test binary.
+    #[test]
+    fn a_request_without_the_lock_makes_the_worker_go_on_without_it() -> Result<(), String> {
+        const CHILD: &str = "STEGOCODE_WORKER_WITHOUT_LOCK";
+        const NAME: &str =
+            "jobs::service::tests::a_request_without_the_lock_makes_the_worker_go_on_without_it";
+        if std::env::var_os(CHILD).is_none() {
+            let program = std::env::current_exe().map_err(|e| e.to_string())?;
+            let status = std::process::Command::new(program)
+                .args(["--exact", NAME, "--test-threads=1"])
+                .env(CHILD, "1")
+                .status()
+                .map_err(|e| e.to_string())?;
+            assert!(status.success());
+            return Ok(());
+        }
+        // The startup self-test, the lightest job a worker runs.
+        let job = Job {
+            operation: 6,
+            without_lock: true,
+            ..Job::default()
+        };
+        let frame = wire::pack_request(&job, &Inputs::empty()?, 1 << 20, 512)?;
+        assert!(crate::security::lock_required());
+        let mut service = Service::new(512 * MIB);
+        assert_eq!(service.answer(frame.as_bytes()).as_bytes(), ACCEPTED);
+        assert!(!crate::security::lock_required());
+        Ok(())
     }
 }

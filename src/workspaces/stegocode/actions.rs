@@ -228,6 +228,7 @@ pub(super) fn job_of(ui: &Main, state: &State, operation: u8) -> Job {
     Job {
         operation,
         strict: true,
+        without_lock: !crate::security::lock_required(),
         behind: operation == 5 && ui.get_read_behind(),
         place: if operation == 5 && ui.get_recovery_action() == 2 {
             ui.get_part_number().to_string()
@@ -329,7 +330,7 @@ pub(super) fn start_job(ui: &Main, state: &mut State, output: PathBuf) -> Result
     passwords::hide_passwords(ui, state);
     let operation = operation(ui);
     let job = job_of(ui, state, operation);
-    crate::security::memory::check_work(active_memory_kib(&job)?)?;
+    crate::security::check_locked_memory(active_memory_kib(&job)?)?;
     let active = fields_for(&job);
     let fields = state
         .fields

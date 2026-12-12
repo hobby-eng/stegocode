@@ -144,6 +144,12 @@ fn tuning_topics() -> Vec<Topic> {
 fn execution_topics() -> Vec<Topic> {
     vec![
         topic(
+            "locked-memory",
+            "Locked memory",
+            "Locked memory",
+            "StegoCode keeps secrets and the key stretch's memory locked in RAM, which needs a locked-memory limit of their size. Preparing memory raises the limit for one run, with your system password. Continuing without locked memory asks no password and keeps every other protection; the guide says what it loses and how to raise the limit once for good.".into(),
+        ),
+        topic(
             "length-policy",
             "JPEG length policy",
             "JPEG length policy",

@@ -191,6 +191,36 @@ Level 0 opens on phones and in browsers; a browser cannot go past about 2 GiB (l
 not stored in the photo: whoever reads must enter the same one. Choose the highest level that every
 device that must read can afford.
 
+## Locked memory
+
+StegoCode keeps every secret, and the key stretch's memory (128 MiB at level 0), in pages locked in
+RAM. Linux allows a process to lock only up to its locked-memory limit, often 8 MiB. When the limit is
+too low, the startup dialog offers three ways:
+
+- **Continue to StegoCode** (the default): StegoCode raises the limit for one run and opens a new
+  window. If the limit cannot be raised by StegoCode itself, the system asks for your password
+  (`pkexec`, or `sudo` from a terminal). System settings stay unchanged.
+- **Continue without locked memory**: no password is asked. Secrets and the key stretch's memory then
+  need not be locked; StegoCode still locks what the limit allows. Every other protection stays on:
+  the no-swap scope, core dumps off, no reading by other programs, the startup trace check, a fresh
+  isolated worker for each job and wiping after use. What is lost: locking as a second barrier
+  should swap ever be allowed for StegoCode, and secrets beyond the limit lie in ordinary pages, not
+  in Linux's secret memory, which the kernel keeps out of its own map. Hibernation writes locked
+  memory too, so it does not change. Higher memory levels can run, as their memory no longer has to
+  be locked. The window and every report say that locked memory is off; the next start asks again.
+- **Close**: secret entry stays closed.
+
+To skip the question for good, an administrator can raise your limit once, in a file such as
+`/etc/security/limits.d/stegocode.conf`, with your user name and the limit in KiB (here 4 GiB):
+
+```text
+yourname  -  memlock  4194304
+```
+
+Log out and in again. Desktops that start programs through the systemd user manager may also need
+`DefaultLimitMEMLOCK=4G` in a file under `/etc/systemd/system.conf.d/`. StegoCode then starts
+without asking.
+
 ## Profile
 
 The method as one line, `MODE/RULE/MODEL[,KEY=VALUE…]`, such as `decoy/grow1/juniward`: the tuning

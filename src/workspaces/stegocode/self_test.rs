@@ -51,7 +51,7 @@ pub(super) fn start(ui: &Main, state: &mut State) {
         if ui.get_busy() {
             return Err("Wait until the running operation ends.".into());
         }
-        crate::security::memory::check_work(stego_core::WorkFactor::default().memory_kib())?;
+        crate::security::check_locked_memory(stego_core::WorkFactor::default().memory_kib())?;
         let empty =
             || secret_protection_core::Secret::try_with_capacity(0).map_err(|e| e.to_string());
         let request = tasks::Request {

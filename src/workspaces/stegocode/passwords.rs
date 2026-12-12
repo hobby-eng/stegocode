@@ -111,19 +111,14 @@ pub(super) fn wire(ui: &Main, state: &Rc<RefCell<State>>) {
                 return;
             }
             let field = if field == 0 { PASSWORD } else { DECOY_PASSWORD };
-            let result = secret_protection_core::strict(
-                crate::security::GUARANTEES,
-                1024 * 1024,
-                move || {
-                    generate(
-                        kind == 1,
-                        usize::try_from(count).unwrap_or(0),
-                        [lower, upper, digits, symbols],
-                        exclude,
-                    )
-                },
-            )
-            .map_err(|e| e.to_string())
+            let result = crate::security::strict(move || {
+                generate(
+                    kind == 1,
+                    usize::try_from(count).unwrap_or(0),
+                    [lower, upper, digits, symbols],
+                    exclude,
+                )
+            })
             .and_then(|r| r);
             match result {
                 Ok(password) => {
@@ -315,16 +310,14 @@ mod tests {
     }
     #[test]
     fn protected_generation_obeys_the_selected_alphabet() -> Result<(), String> {
-        let (length, allowed) =
-            secret_protection_core::strict(crate::security::GUARANTEES, 1024 * 1024, || {
-                generate(false, 24, [false, false, true, false], true).map(|password| {
-                    (
-                        password.as_bytes().len(),
-                        password.as_bytes().iter().all(|b| b"23456789".contains(b)),
-                    )
-                })
+        let (length, allowed) = crate::security::strict(|| {
+            generate(false, 24, [false, false, true, false], true).map(|password| {
+                (
+                    password.as_bytes().len(),
+                    password.as_bytes().iter().all(|b| b"23456789".contains(b)),
+                )
             })
-            .map_err(|e| e.to_string())??;
+        })??;
         assert_eq!(length, 24);
         assert!(allowed);
         Ok(())

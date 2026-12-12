@@ -776,17 +776,27 @@ fn show_fields(ui: &Main, fields: &Fields) {
     ui.set_decoy_pw_dots(fields.password_shown(DECOY_PASSWORD, ui.get_decoy_password_visible()));
 }
 
+/// The passport's protection line once every check passed; it names a run without locked memory.
+fn protected_text(locked: bool) -> &'static str {
+    if locked {
+        "Window: no swap · no dumps · startup untraced. Worker checks passed; strict memory is checked per operation."
+    } else {
+        "Window: no swap · no dumps · startup untraced. Worker checks passed; strict memory is checked per operation without locked memory, off by your choice for this run."
+    }
+}
+
 fn show_protection(ui: &Main, state: &State) {
     let (text, ok) = match (&state.protection, state.worker_ready) {
         (Some(error), _) => (format!("Not protected: {error}"), false),
         (None, false) => ("Starting the core's isolated worker…".to_owned(), false),
         (None, true) => (
-            "Window: no swap · no dumps · startup untraced. Worker checks passed; strict memory is checked per operation.".to_owned(),
+            protected_text(crate::security::lock_required()).to_owned(),
             true,
         ),
     };
     ui.set_protection(text.into());
     ui.set_protected(ok);
+    ui.set_memory_unlocked(!crate::security::lock_required());
     ui.set_secrets_open(ok && state.fields.is_some());
 }
 

@@ -45,7 +45,7 @@ pub(super) fn open(ui: &Main, state: &mut State) {
     enter(
         ui,
         state,
-        crate::security::memory::check_work(stego_core::WorkFactor::default().memory_kib()),
+        crate::security::check_locked_memory(stego_core::WorkFactor::default().memory_kib()),
     );
 }
 

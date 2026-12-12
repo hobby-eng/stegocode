@@ -8,6 +8,7 @@ mod linux;
 pub(crate) mod memory;
 
 use secret_protection_core::{Guarantee, Secret};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Confirms the guarantees required before the window handles a secret.
 pub fn enter() -> Result<(), String> {
@@ -37,25 +38,57 @@ const WINDOW_UNPROTECTED: &str = "On Windows StegoCode cannot yet keep this wind
 const WINDOW_UNPROTECTED: &str =
     "Secret entry requires a verified Linux desktop in this prototype.";
 
-/// What the pages of a secret must have. Apple's systems keep no single page out of a dump; there
-/// the process must write none (both core limits 0), which [`buffer`] and [`zeroed`] check, as
-/// stego-core's strict mode does.
-pub const GUARANTEES: &[Guarantee] = if cfg!(target_vendor = "apple") {
-    &[Guarantee::Locked, Guarantee::OutOfChildren]
-} else {
-    &[
-        Guarantee::Locked,
-        Guarantee::OutOfDumps,
-        Guarantee::OutOfChildren,
-    ]
-};
+/// Whether this process requires a secret's pages to be locked: yes, until the person chooses to
+/// go on without for this run, or a worker's request carries that choice. No file keeps it.
+static LOCK_REQUIRED: AtomicBool = AtomicBool::new(true);
+
+/// Bytes of the protected stack that strict work runs on.
+const STACK_BYTES: usize = 1024 * 1024;
 
 const UNPROTECTED_BUFFER: &str =
     "The secret buffer lacks required dump or child-process protection.";
 
-/// Allocate secret storage and verify its page guarantees before any input is copied.
+/// Whether secrets must lie in locked pages in this process.
+pub fn lock_required() -> bool {
+    LOCK_REQUIRED.load(Ordering::Relaxed)
+}
+
+/// From now until the process ends, a secret's pages need every guarantee but the lock.
+pub fn go_on_without_lock() {
+    LOCK_REQUIRED.store(false, Ordering::Relaxed);
+}
+
+/// The early check of the lock limit before work with a key stretch of `memory_kib`; none once
+/// the person chose to go on without locked memory. The worker still checks free memory.
+pub(crate) fn check_locked_memory(memory_kib: u32) -> Result<(), String> {
+    if !lock_required() {
+        return Ok(());
+    }
+    memory::check_work(memory_kib)
+}
+
+/// What the pages of a secret must have, with the lock or without it. Apple's systems keep no
+/// single page out of a dump; there the process must write none (both core limits 0), which
+/// [`buffer`], [`zeroed`] and [`strict`] check, as stego-core's strict mode does.
+pub fn guarantees(locked: bool) -> &'static [Guarantee] {
+    use Guarantee::{Locked, OutOfChildren, OutOfDumps};
+    match (locked, cfg!(target_vendor = "apple")) {
+        (true, false) => &[Locked, OutOfDumps, OutOfChildren],
+        (true, true) => &[Locked, OutOfChildren],
+        (false, false) => &[OutOfDumps, OutOfChildren],
+        (false, true) => &[OutOfChildren],
+    }
+}
+
+/// Allocate secret storage and verify its page guarantees before any input is copied. Without
+/// the lock, SPC still locks what the limit allows.
 pub fn buffer(capacity: usize) -> Result<Secret, String> {
-    let value = Secret::locked(capacity).map_err(|e| e.to_string())?;
+    let value = if lock_required() {
+        Secret::locked(capacity)
+    } else {
+        Secret::try_with_capacity(capacity)
+    }
+    .map_err(|e| e.to_string())?;
     if !out_of_dumps(&value) || !value.is_out_of_children() {
         return Err(UNPROTECTED_BUFFER.into());
     }
@@ -65,12 +98,22 @@ pub fn buffer(capacity: usize) -> Result<Secret, String> {
 /// `length` zero bytes with the guarantees of [`buffer`], for a file read in place.
 pub fn zeroed(length: usize) -> Result<Secret, String> {
     let value = Secret::try_zeroed(length)
-        .and_then(|bytes| bytes.require(GUARANTEES))
+        .and_then(|bytes| bytes.require(guarantees(lock_required())))
         .map_err(|e| e.to_string())?;
     if !out_of_dumps(&value) {
         return Err(UNPROTECTED_BUFFER.into());
     }
     Ok(value)
+}
+
+/// Runs `work` as SPC's strict work: on a protected stack, where every buffer SPC makes meanwhile
+/// on this thread, stego-core's jobs included, must have the page guarantees in force.
+pub fn strict<R: Send>(work: impl FnOnce() -> R + Send) -> Result<R, String> {
+    if cfg!(target_vendor = "apple") && !secret_protection_core::core_dumps_off() {
+        return Err(UNPROTECTED_BUFFER.into());
+    }
+    secret_protection_core::strict(guarantees(lock_required()), STACK_BYTES, work)
+        .map_err(|e| e.to_string())
 }
 
 /// Whether a crash would leave the secret out of a dump: its pages on Linux and Windows, the
@@ -80,5 +123,22 @@ fn out_of_dumps(value: &Secret) -> bool {
         secret_protection_core::core_dumps_off()
     } else {
         value.is_out_of_dumps()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn locked_memory_is_required_unless_the_person_chose_otherwise() {
+        // No test of this process makes the choice; one that does runs in a child process.
+        assert!(lock_required());
+        assert!(guarantees(true).contains(&Guarantee::Locked));
+        assert!(!guarantees(false).contains(&Guarantee::Locked));
+        // Going on without the lock keeps every other guarantee.
+        for guarantee in guarantees(true) {
+            assert!(*guarantee == Guarantee::Locked || guarantees(false).contains(guarantee));
+        }
     }
 }

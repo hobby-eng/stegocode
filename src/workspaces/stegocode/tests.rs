@@ -354,7 +354,7 @@ fn asynchronous_results_and_destination_keep_the_current_state()
 
 /// The real memory limit decides whether startup admission opens the fields.
 fn limit_allows_entry() -> bool {
-    crate::security::memory::check_work(stego_core::WorkFactor::default().memory_kib()).is_ok()
+    crate::security::check_locked_memory(stego_core::WorkFactor::default().memory_kib()).is_ok()
 }
 
 /// Admission runs when the worker is ready and checks memory before any secret field exists.
@@ -893,4 +893,57 @@ fn check_recover_method(ui: &Main) {
     assert_ne!(first(ui), "N/A");
     ui.set_recovery_action(0);
     ui.set_tab(0);
+}
+
+/// Going on without locked memory is the person's choice in the memory dialog, never the default;
+/// it reaches each job and the protection line, and the early lock check lets every level run.
+/// It changes the whole process, so it runs in a child of the test binary.
+#[test]
+fn going_on_without_locked_memory_reaches_the_jobs_and_the_passport()
+-> Result<(), Box<dyn std::error::Error>> {
+    const CHILD: &str = "STEGOCODE_WINDOW_WITHOUT_LOCK";
+    const NAME: &str = "workspaces::stegocode::tests::going_on_without_locked_memory_reaches_the_jobs_and_the_passport";
+    if std::env::var_os(CHILD).is_none() {
+        let status = std::process::Command::new(std::env::current_exe()?)
+            .args(["--exact", NAME, "--test-threads=1"])
+            .env(CHILD, "1")
+            .status()?;
+        assert!(status.success());
+        return Ok(());
+    }
+    slint::platform::set_platform(Box::new(TestPlatform(
+        MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer),
+        Rc::new(RefCell::new(String::new())),
+    )))?;
+    let ui = Main::new()?;
+    let mut state = State {
+        worker_ready: true,
+        ..Default::default()
+    };
+    show_protection(&ui, &state);
+    assert!(crate::security::lock_required());
+    assert!(!ui.get_memory_unlocked());
+    assert!(!actions::job_of(&ui, &state, 2).without_lock);
+    assert!(!ui.get_protection().contains("off by your choice"));
+    let warning = memory::unlocked_warning();
+    for part in [
+        "No password is asked",
+        "Still on:",
+        "Lost:",
+        "until StegoCode closes",
+    ] {
+        assert!(warning.contains(part), "{part}");
+    }
+
+    memory::go_on_without_lock(&ui, &mut state);
+    assert!(!crate::security::lock_required());
+    assert!(ui.get_memory_unlocked());
+    assert!(actions::job_of(&ui, &state, 2).without_lock);
+    assert!(
+        ui.get_protection()
+            .contains("without locked memory, off by your choice for this run")
+    );
+    let deepest = stego_core::WorkFactor::new(0, stego_core::WorkFactor::MAX_MEMORY_LEVEL)?;
+    assert!(crate::security::check_locked_memory(deepest.memory_kib()).is_ok());
+    Ok(())
 }

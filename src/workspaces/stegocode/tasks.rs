@@ -84,8 +84,7 @@ pub(super) fn start(events: Sender<Event>) -> std::io::Result<Sender<Request>> {
 }
 
 fn protected<T: Send>(work: impl FnOnce() -> Result<T, String> + Send) -> Result<T, String> {
-    secret_protection_core::strict(crate::security::GUARANTEES, 1024 * 1024, work)
-        .map_err(|e| e.to_string())?
+    crate::security::strict(work)?
 }
 
 fn run(events: Sender<Event>, requests: Receiver<Request>) {

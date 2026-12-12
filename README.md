@@ -115,6 +115,12 @@ system authorization. A replacement window opens, and the previous one closes on
 is ready. This raises the limit for that process tree without changing system configuration. It
 does not reserve RAM.
 
+The same dialog also offers **Continue without locked memory**, which asks for no password. Secrets
+and the key stretch's memory then need not be locked in RAM; every other protection stays on, and
+the window and every report say that locked memory is off. The choice lasts until StegoCode closes.
+The [settings guide](docs/SETTINGS.md#locked-memory) says what it loses and how an administrator can
+raise the limit once for good, so that StegoCode starts without asking.
+
 Passwords are masked unless explicitly revealed. Entered secret text remains visible. Clipboard
 operations are explicit and outside SPC's protection guarantees.
 
