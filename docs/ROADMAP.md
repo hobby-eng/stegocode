@@ -13,7 +13,7 @@ The look approved on 2026-12-12 in the Figma design file.
       setting; remove the helper text under fields.
 - [ ] Settings guide document: each setting, its range, default, effect and recommendation; UERD
       marked as outdated and not recommended.
-- [ ] Payload rate as a number, 0.001–1.000 in steps of 0.001, default 0.050.
+- [x] Payload rate as a number, 0.001–1.000 in steps of 0.001, default 0.050.
 - [ ] Every `Tuning` key in Advanced with its own reset; "Reset all to defaults" in the settings.
 - [ ] Automatic worker threads from cores and free memory, with a manual value in Advanced.
 - [ ] Copy and paste of the profile line.

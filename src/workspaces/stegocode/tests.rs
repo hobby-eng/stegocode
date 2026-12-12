@@ -72,6 +72,19 @@ fn asynchronous_results_and_destination_keep_the_current_state()
         assert_eq!(settings_of(&ui, 1).cost_model, model);
     }
     ui.set_model_i(0);
+    // A typed rate is used once valid; a refused one keeps the rate in force and says why.
+    for (text, thousandths, refused) in [
+        ("0.100", 100, false),
+        ("0.0001", 100, true),
+        ("abc", 100, true),
+        ("0.050", 50, false),
+    ] {
+        ui.set_rate_text(text.into());
+        settings::edited(&ui, "rate", text);
+        assert_eq!(settings_of(&ui, 1).rate.thousandths(), thousandths);
+        assert_eq!(ui.get_rate_invalid(), refused);
+        assert_eq!(ui.get_settings_error().is_empty(), !refused);
+    }
     passwords::check_editing(&ui, &clipboard)?;
     protected_editor::check_editing(&ui, &clipboard)?;
     let layout_output = std::env::var_os("STEGOCODE_LAYOUT_OUTPUT").map(PathBuf::from);

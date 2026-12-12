@@ -16,6 +16,7 @@ mod photos;
 mod presentation;
 mod progress;
 mod protected_editor;
+mod settings;
 mod sizing;
 mod tasks;
 #[cfg(test)]
@@ -43,8 +44,6 @@ slint::slint! {
     export { Main, PhotoRow, Cell, NoticeRow, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition }
 }
 
-/// The rates the window offers, in thousandths of a bit per non-zero AC coefficient.
-const RATES: [u16; 6] = [10, 20, 50, 100, 200, 400];
 /// File choices: photos to add, a new output.
 const PICK_PHOTOS: i32 = 0;
 const PICK_OUTPUT: i32 = 4;
@@ -150,6 +149,7 @@ pub fn run(
     protected_editor::wire(&ui, &state);
     wire_jobs(&ui, &state, &events);
     wire_settings(&ui, &state);
+    settings::wire(&ui, &state);
     presentation::wire(&ui, &state);
     passwords::wire(&ui, &state);
     let _desktop_timer = desktop::wire(&ui, &state);
@@ -245,11 +245,6 @@ fn set_options(ui: &Main) {
     ui.set_rule_options(names(
         SiteRule::ALL.iter().map(|rule| rule.name().to_owned()),
     ));
-    ui.set_rate_options(names(
-        RATES
-            .iter()
-            .map(|rate| format!("{:.3}", f64::from(*rate) / 1000.0)),
-    ));
     ui.set_length_options(names(
         Length::ALL.iter().map(|length| length.name().to_owned()),
     ));
@@ -261,7 +256,8 @@ fn set_options(ui: &Main) {
     })));
     ui.set_mode_i(index(&Mode::ALL, &Mode::Decoy));
     ui.set_rule_i(index(&SiteRule::ALL, &SiteRule::Grow1));
-    ui.set_rate_i(index(&RATES, &Rate::RECOMMENDED.thousandths()));
+    ui.set_rate_thousandths(i32::from(Rate::RECOMMENDED.thousandths()));
+    settings::show_texts(ui);
     ui.set_length_i(index(&Length::ALL, &Length::WhenNeeded));
 }
 
@@ -275,7 +271,7 @@ fn settings_of(ui: &Main, _photos: usize) -> Settings {
         mode: pick(&Mode::ALL, ui.get_mode_i()),
         cost_model: pick(&CostModel::ALL, ui.get_model_i()),
         site_rule: pick(&SiteRule::ALL, ui.get_rule_i()),
-        rate: Rate::from_thousandths(pick(&RATES, ui.get_rate_i())).unwrap_or(Rate::RECOMMENDED),
+        rate: settings::rate(ui),
         length: pick(&Length::ALL, ui.get_length_i()),
         needed: (ui.get_spread() == 0).then(|| u8::try_from(ui.get_threshold()).unwrap_or(2)),
         tuning: stego_core::Tuning::parse(&format!(

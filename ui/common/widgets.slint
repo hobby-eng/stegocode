@@ -63,6 +63,37 @@ export component Picker inherits Rectangle {
     }
 }
 
+// A one-line field for a number. The host checks the text; a refused one is marked and unused.
+export component NumberField inherits Rectangle {
+    in-out property <string> text;
+    in property <bool> invalid;
+    in property <bool> available: true;
+    in property <string> label;
+    callback edited(string);
+    callback focused();
+    height: Theme.control-height;
+    min-width: 48px;
+    clip: true;
+    border-radius: Theme.radius-sm;
+    background: Theme.panel2;
+    border-width: 1px;
+    border-color: root.invalid ? Theme.bad : input.has-focus ? Theme.accent : Theme.edge;
+    input := TextInput {
+        x: 8px; width: parent.width - 16px; height: parent.height;
+        text <=> root.text;
+        enabled: root.available;
+        single-line: true;
+        color: !root.available ? Theme.muted : root.invalid ? Theme.bad : Theme.text;
+        selection-background-color: Theme.sel;
+        selection-foreground-color: Theme.text;
+        font-size: 13px;
+        horizontal-alignment: center; vertical-alignment: center;
+        accessible-label: root.label;
+        edited => { root.edited(self.text); }
+        changed has-focus => { if self.has-focus { root.focused(); } }
+    }
+}
+
 // One category per row, with separate equally sized value tiles.
 export component PassportRow inherits Rectangle {
     in property <string> title;

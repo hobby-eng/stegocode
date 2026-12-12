@@ -6,7 +6,7 @@ import { DropRegion } from "common/drop-region.slint";
 // The StegoCode window: header, menu bar and the Hide and Recover workspace.
 import { Palette, SpinBox, CheckBox, ScrollView } from "std-widgets.slint";
 import { Theme } from "common/theme.slint";
-import { Cell, NoticeRow, NoticeBox, Picker, PassportRow } from "common/widgets.slint";
+import { Cell, NoticeRow, NoticeBox, Picker, PassportRow, NumberField } from "common/widgets.slint";
 import { Action, MenuItem as MenuButton, Caption, Heading, Rule, Fact } from "common/controls.slint";
 import { CarrierList, PhotoRow } from "common/carrier-list.slint";
 import { SecretText } from "common/secret-text.slint";
@@ -97,7 +97,6 @@ export component Main inherits Window {
     in property <[string]> mode-options;
     in property <[string]> model-options;
     in property <[string]> rule-options;
-    in property <[string]> rate-options;
     in property <[string]> length-options;
     in property <[string]> memory-options;
     in property <int> photo-count;
@@ -113,7 +112,12 @@ export component Main inherits Window {
     in-out property <int> mode-i;
     in-out property <int> model-i;
     in-out property <int> rule-i;
-    in-out property <int> rate-i;
+    // The payload rate as typed, the rate in force in thousandths, and why a typed value is refused.
+    in-out property <string> rate-text: "0.050";
+    in-out property <int> rate-thousandths: 50;
+    in property <bool> rate-invalid;
+    in property <string> settings-error;
+    callback setting-edited(string, string);
     in-out property <int> length-i;
     in-out property <int> pim-i;
     in property <[Cell]> method-cells;
@@ -321,7 +325,8 @@ export component Main inherits Window {
                         }
                         if root.tab == 0: settings-panel := Rectangle {
                             property <length> field-width: Math.min(264px, (self.width - 48px) / 3);
-                            height: (root.depth == 1 ? 158px : 102px) + (root.spread == 0 ? 40px : 0px);
+                            property <bool> refused: root.depth == 1 && root.settings-error != "";
+                            height: (root.depth == 1 ? 158px : 102px) + (root.spread == 0 ? 40px : 0px) + (self.refused ? 28px : 0px);
                             background: Theme.panel; border-radius: 8px;
                             VerticalLayout { x: 0px; y: 0px; width: settings-panel.field-width * 3 + 48px; height: parent.height; padding: 12px; spacing: 8px;
                                 Heading { text: "Stego settings"; height: 22px; }
@@ -352,7 +357,7 @@ export component Main inherits Window {
                                     }
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
                                         Caption { text: "Payload rate α"; height: 16px; font-size: 11px; }
-                                        Picker { min-width: 0px; options: root.rate-options; current <=> root.rate-i; changed => { root.settings-changed(); } }
+                                        NumberField { label: "Payload rate"; text <=> root.rate-text; invalid: root.rate-invalid; edited(t) => { root.setting-edited("rate", t); } }
                                     }
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
                                         Caption { text: "JPEG length policy"; height: 16px; font-size: 11px; }
@@ -365,6 +370,7 @@ export component Main inherits Window {
                                     Caption { text: "of " + root.photo-count + " photos"; }
                                     Rectangle { horizontal-stretch: 1; }
                                 }
+                                if settings-panel.refused: Text { height: 20px; text: root.settings-error; color: Theme.bad; font-size: 11px; overflow: elide; vertical-alignment: center; }
                             }
                         }
                     }

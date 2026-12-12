@@ -121,11 +121,6 @@ fn fill(ui: &Main) {
     ui.set_length_options(names(
         stego_core::Length::ALL.iter().map(|m| m.name().into()),
     ));
-    ui.set_rate_options(names(
-        ["0.010", "0.020", "0.050", "0.100"]
-            .into_iter()
-            .map(str::to_owned),
-    ));
     ui.set_memory_options(names((0..30).map(|n| {
         format!(
             "{n} · {} MiB",
