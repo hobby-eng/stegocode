@@ -76,6 +76,10 @@ export component SettingsDialog inherits Rectangle {
     callback reset-all();
     callback copy-profile();
     callback paste-profile();
+    // The core's measured profiles, "Custom" first; choosing one applies it.
+    in property <[string]> measured-options;
+    in-out property <int> measured-i;
+    callback measured-chosen();
     callback cancel();
     callback done();
     // The height without scrolling; the window decides how much of it shows.
@@ -186,6 +190,9 @@ export component SettingsDialog inherits Rectangle {
                         }
                     }
                     Section { text: "Profile"; }
+                    Field { label: "Measured profile"; topic: "profile";
+                        Picker { min-width: 0px; height: Theme.field-height; options: root.measured-options; current <=> root.measured-i; changed => { root.measured-chosen(); } }
+                    }
                     Field { label: "Profile text"; topic: "profile";
                         HorizontalLayout { spacing: 8px;
                             ValueBox { height: Theme.field-height; horizontal-stretch: 1; text: root.profile-text; }

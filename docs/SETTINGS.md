@@ -200,3 +200,8 @@ belong to a job and are left out, and the line holds no passwords or work factor
 **Copy** puts the line on the clipboard. **Paste** sets every control it names. A line with an
 unknown mode, rule or model, a rule its mode does not use, a rate or tuning out of range, or σ under
 another cost model is refused and changes nothing.
+
+**Measured profile** lists the 37 profiles the detectability measurements test: every site rule
+under J-UNIWARD, every cost model, the tunings screened and every mode. Choosing one sets the method,
+with the rate and length at the core's defaults. **Custom** means the settings in force are none of
+them.

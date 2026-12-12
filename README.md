@@ -85,7 +85,8 @@ distribution, cost model and site rule, the payload rate as a number from 0.001 
 cost-tuning key, the JPEG length policy, worker threads and both work-factor pairs. **Reset all to
 defaults** brings back what a fresh start shows; **Cancel** puts back what was in force when the
 dialog opened. The profile line copies every writing setting as one line of text and pastes it
-back; it holds no passwords or work factors.
+back; it holds no passwords or work factors. **Measured profile** applies one of the 37 profiles the
+core's detectability measurements test.
 
 A round **?** beside a setting explains it in a few lines and links to the
 [settings guide](docs/SETTINGS.md), which opens with the desktop's own viewer. StegoCode looks for

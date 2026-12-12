@@ -345,6 +345,13 @@ fn set_options(ui: &Main) {
     ui.set_length_options(names(
         Length::ALL.iter().map(|length| length.name().to_owned()),
     ));
+    ui.set_measured_options(names(
+        std::iter::once("Custom".to_owned()).chain(
+            Settings::PROFILES
+                .iter()
+                .map(|profile| (*profile).to_owned()),
+        ),
+    ));
     ui.set_memory_options(names((0..30).map(|level| {
         let kib = stego_core::WorkFactor::new(0, level)
             .map(|w| w.memory_kib())
@@ -698,6 +705,7 @@ fn refresh(ui: &Main, state: &mut State, rooms: bool) {
             passport::recovery_method()
         },
     )));
+    ui.set_measured_i(settings::measured_index(&profile));
     ui.set_profile_text(profile.into());
     let protection = ui.get_protection().to_string();
     ui.set_key_cells(ModelRc::new(VecModel::from(passport::keys(

@@ -422,6 +422,14 @@ pub(super) fn apply_profile(ui: &Main, settings: &Settings) {
     show_texts(ui);
 }
 
+/// Where a profile line stands among the core's measured profiles, counted after "Custom" at 0.
+pub(super) fn measured_index(profile: &str) -> i32 {
+    Settings::PROFILES
+        .iter()
+        .position(|measured| *measured == profile)
+        .map_or(0, |found| i32::try_from(found + 1).unwrap_or(0))
+}
+
 /// Reads a profile line and applies it; a refused line changes nothing and says why.
 pub(super) fn paste_profile(ui: &Main, text: &str) -> Result<String, String> {
     let text = text.trim();
@@ -512,6 +520,29 @@ fn wire_profile(ui: &Main, state: &Rc<RefCell<State>>) {
             ),
             Err(error) => note(&ui, &error, true),
         }
+    });
+    let (weak, choosing) = (ui.as_weak(), Rc::clone(state));
+    ui.on_measured_chosen(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let chosen = usize::try_from(ui.get_measured_i())
+            .ok()
+            .and_then(|place| place.checked_sub(1))
+            .and_then(|place| Settings::PROFILES.get(place));
+        if let Some(text) = chosen {
+            match Settings::from_profile(text) {
+                Ok(settings) => {
+                    apply_profile(&ui, &settings);
+                    note(
+                        &ui,
+                        &format!("Measured profile applied: {text}. Rate and length are at the core's defaults."),
+                        false,
+                    );
+                }
+                Err(error) => note(&ui, &error.to_string(), true),
+            }
+        }
+        // "Custom" changes nothing; the picker goes back to what is in force.
+        refresh(&ui, &mut choosing.borrow_mut(), true);
     });
     let (weak, pasting) = (ui.as_weak(), Rc::clone(state));
     ui.on_paste_profile(move || {

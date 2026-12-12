@@ -656,6 +656,25 @@ fn check_profile(ui: &Main, clipboard: &Rc<RefCell<String>>) -> Result<(), Strin
         assert_eq!(settings::paste_profile(ui, text)?, text);
         assert_eq!(settings_of(ui, 1).profile(), text, "{text}");
     }
+    // The measured-profile picker applies each profile and then shows it as the one in force.
+    for (place, text) in Settings::PROFILES.iter().enumerate().rev() {
+        let place = i32::try_from(place + 1).map_err(|e| e.to_string())?;
+        ui.set_measured_i(place);
+        ui.invoke_measured_chosen();
+        assert_eq!(ui.get_profile_text(), *text);
+        assert_eq!(ui.get_measured_i(), place);
+    }
+    ui.set_rate_thousandths(20);
+    settings::show_texts(ui);
+    refresh(ui, &mut profiles.borrow_mut(), false);
+    assert_eq!(
+        ui.get_measured_i(),
+        0,
+        "a rate off the default is a custom profile"
+    );
+    ui.set_measured_i(0);
+    ui.invoke_measured_chosen();
+    assert!(ui.get_profile_text().ends_with(",rate=0.02"));
     assert_eq!((ui.get_pim_i(), ui.get_threads_i()), (5, 3));
     let before = settings_of(ui, 1);
     for wrong in [

@@ -194,6 +194,9 @@ export component Main inherits Window {
     // Every photo in the set whose writing asks something of the person, before writing.
     in property <string> set-notices;
     in property <string> profile-text;
+    in property <[string]> measured-options;
+    in-out property <int> measured-i;
+    callback measured-chosen();
     callback settings-changed();
     callback switch-tab(int);
     in-out property <int> tab: 0;
@@ -754,7 +757,7 @@ export component Main inherits Window {
             rate-text <=> root.rate-text; sigma-text <=> root.sigma-text; mul0-text <=> root.mul0-text; mul12-text <=> root.mul12-text;
             mul21-text <=> root.mul21-text; comp-text <=> root.comp-text; loop-text <=> root.loop-text;
             pim-text <=> root.pim-text; decoy-pim-text <=> root.decoy-pim-text;
-            invalid: root.invalid; profile-text: root.profile-text;
+            invalid: root.invalid; profile-text: root.profile-text; measured-options: root.measured-options; measured-i <=> root.measured-i; measured-chosen => { root.measured-chosen(); }
             error-text: root.settings-error; note-text: root.settings-note; note-bad: root.settings-note-bad;
             changed => { root.settings-changed(); }
             distribution-picked(i) => { if i <= 0 { root.spread = 1; } else { root.spread = 0; root.threshold = i + 1; } root.settings-changed(); }
