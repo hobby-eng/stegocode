@@ -6,7 +6,7 @@ import { DropRegion } from "common/drop-region.slint";
 // The StegoCode window: header, menu bar and the Hide and Recover workspace.
 import { Palette, SpinBox, CheckBox, ScrollView } from "std-widgets.slint";
 import { Theme } from "common/theme.slint";
-import { Cell, NoticeRow, NoticeBox, Picker, SecretBox, Seg, PassportRow } from "common/widgets.slint";
+import { Cell, NoticeRow, NoticeBox, Picker, PassportRow } from "common/widgets.slint";
 import { Action, MenuItem as MenuButton, Caption, Heading, Rule, Fact } from "common/controls.slint";
 import { CarrierList, PhotoRow } from "common/carrier-list.slint";
 import { SecretText } from "common/secret-text.slint";
@@ -39,8 +39,6 @@ export component Main inherits Window {
     background: Theme.bg;
     default-font-family: Theme.font;
     default-font-size: 13px;
-    in property <[string]> message-lines;
-    in property <[string]> decoy-lines;
     in-out property <[string]> generated-lines;
     in-out property <string> generator-status;
     callback show-generator(int);
@@ -67,8 +65,6 @@ export component Main inherits Window {
     callback hide-operation-error();
     hide-operation-error => { operation-error-popup.close(); root.operation-error = ""; }
     show-operation-error(message) => { root.operation-error = message; operation-error-popup.show(); }
-    callback password-edit(int, string, bool) -> bool;
-    callback paste-password(int, bool) -> bool;
     callback clear-password(int);
     callback toggle-password(int);
     in-out property <bool> password-visible;
@@ -91,23 +87,13 @@ export component Main inherits Window {
     in-out property <int> selected: 0;
     in property <string> preview-caption;
     in property <string> count-text;
-    in property <string> memory-text;
     in property <string> protection;
     in property <bool> protected;
     in property <bool> secrets-open;
     in property <string> pw-dots;
-    in property <string> msg-shown;
-    in property <string> decoy-shown;
-    in property <string> fit-text;
-    in property <bool> fits: true;
     in property <string> toast;
-    in property <[string]> chips;
-    in property <string> room-title: "Room";
-    in-out property <int> decoy-i: 1;
-    in-out property <string> rename-text;
     callback add-files();
     callback remove-selected();
-    callback rename-selected(string);
     in property <[string]> mode-options;
     in property <[string]> model-options;
     in property <[string]> rule-options;
@@ -130,33 +116,22 @@ export component Main inherits Window {
     in-out property <int> rate-i;
     in-out property <int> length-i;
     in-out property <int> pim-i;
-    in-out property <int> passport-tab;
     in property <[Cell]> method-cells;
     in property <[Cell]> key-cells;
     in property <[Cell]> photo-cells;
     in property <[NoticeRow]> photo-notices;
-    in property <[Cell]> job-cells;
     in property <string> profile-text;
     callback settings-changed();
     callback switch-tab(int);
-    in-out property <int> view: 0;
     in-out property <int> tab: 0;
     in-out property <int> depth: 0;
     in-out property <int> kind: 0;
     in-out property <int> level: 0;
     in-out property <int> spread: 1;
-    in-out property <bool> decoy: true;
-    in-out property <length> list-y;
     callback select(int);
-    callback pw-key(string) -> bool;
-    callback msg-key(string) -> bool;
-    callback decoy-key(string) -> bool;
     callback save();
     callback stop();
-    callback decoy-pw-key(string) -> bool;
     in property <string> decoy-pw-dots;
-    in property <string> self-test: "Self-test running";
-    in property <bool> self-test-ok;
     in property <bool> busy;
     in property <bool> secret-overflow;
     in property <bool> outer-overflow;
@@ -530,38 +505,6 @@ export component Main inherits Window {
             }
         }
         }
-    }
-    key-popup := PopupWindow { x: root.width - 420px; y: 120px; width: 400px;
-        Rectangle { background: Theme.raise; VerticalLayout { padding: 20px; spacing: 16px;
-            Heading { text: "Password work factors"; }
-            Caption { text: "Secret"; }
-            Picker { label: "Memory"; options: root.memory-options; current <=> root.level; changed => { root.settings-changed(); } }
-            SpinBox { minimum: 0; maximum: 1023; value <=> root.pim-i; edited => { root.settings-changed(); } }
-            Caption { text: "Decoy / outer record"; }
-            Picker { label: "Memory"; options: root.memory-options; current <=> root.decoy-level; changed => { root.settings-changed(); } }
-            SpinBox { minimum: 0; maximum: 1023; value <=> root.decoy-pim; edited => { root.settings-changed(); } }
-            Action { text: "Done"; clicked => { key-popup.close(); } }
-        } }
-    }
-    recovery-popup := PopupWindow { x: 160px; y: 130px; width: 400px;
-        Rectangle { background: Theme.raise; VerticalLayout { padding: 20px; spacing: 12px;
-            Heading { text: "Recovery"; }
-            Seg { items: ["Any k of n", "All photos"]; current <=> root.spread; changed => { root.settings-changed(); } }
-            if root.spread == 0: SpinBox { minimum: 2; maximum: 16; value <=> root.threshold; edited => { root.settings-changed(); } }
-            Text { text: "Each carrier holds one piece. Threshold recovery requires at least k carriers."; color: Theme.soft; wrap: word-wrap; }
-            Action { text: "Done"; clicked => { recovery-popup.close(); } }
-        } }
-    }
-    profile-popup := PopupWindow { x: 32px; y: 150px; width: 520px;
-        Rectangle { background: Theme.raise; VerticalLayout { padding: 20px; spacing: 12px;
-            Heading { text: "Profile & allocation"; }
-            Picker { label: "Model"; options: root.model-options; current <=> root.model-i; changed => { root.settings-changed(); } }
-            Picker { label: "Sites"; options: root.rule-options; current <=> root.rule-i; changed => { root.settings-changed(); } }
-            Picker { label: "Rate"; options: root.rate-options; current <=> root.rate-i; changed => { root.settings-changed(); } }
-            Picker { label: "Length"; options: root.length-options; current <=> root.length-i; changed => { root.settings-changed(); } }
-            Text { text: root.profile-text; color: Theme.soft; wrap: word-wrap; }
-            Action { text: "Done"; clicked => { profile-popup.close(); } }
-        } }
     }
     generator-popup := PopupWindow { close-policy: no-auto-close; x: root.width / 2 - 230px; y: 160px; width: 460px;
         Rectangle { background: Theme.panel; border-width: 1px; border-color: Theme.edge; border-radius: 8px;

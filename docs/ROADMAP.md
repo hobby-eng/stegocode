@@ -36,7 +36,7 @@ defaults; the window matches the approved frames in all three themes.
 - [ ] Configurable recovery threshold, file-size units and capacity from the core's complete
       configuration, including both payloads and overhead.
 - [ ] Audit secret rendering and cleanup; remove or explicitly bound ordinary plaintext copies.
-- [ ] Remove the dialogs and widgets that no screen uses any more.
+- [x] Remove the dialogs and widgets that no screen uses any more.
 
 Acceptance: UI requests cover every operation, parameter boundary, distinct password settings and
 text/file path. Reading uses the original PIM/memory values; photos do not store them.

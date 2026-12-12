@@ -142,8 +142,8 @@ fn asynchronous_results_and_destination_keep_the_current_state()
             answers.reverse();
         }
         handle_answers(&ui, &mut state, answers);
-        assert!(ui.get_fits());
-        assert!(ui.get_fit_text().contains("Fits at selected rate"));
+        assert_eq!(ui.get_capacity_total(), "100 B");
+        assert!(ui.get_capacity_note().is_empty());
         assert_eq!(state.photos[0].room, Some(100));
     }
     // Merely selecting a photo and receiving its passport must not dirty saved inputs.
@@ -172,7 +172,7 @@ fn asynchronous_results_and_destination_keep_the_current_state()
     empty.complete = false;
     let mut empty_state = State::default();
     sizing::show(&ui, &mut empty_state, Ok(empty));
-    assert!(!ui.get_fits());
+    assert!(ui.get_capacity_note().contains("enter a secret"));
     assert_eq!(ui.get_capacity_total(), "100 B");
     assert_eq!(ui.get_capacity_used(), "0 B");
     let mut missing = fit();
@@ -269,11 +269,11 @@ fn asynchronous_results_and_destination_keep_the_current_state()
         ..Default::default()
     };
     let old_epoch = ui.get_session_epoch();
-    ui.set_msg_shown("Public test text".into());
+    ui.set_pw_dots("•••".into());
     entry::clear(&ui, &mut closing);
     assert!(closing.photos.is_empty());
     assert!(closing.fields.is_none());
-    assert!(ui.get_msg_shown().is_empty());
+    assert!(ui.get_pw_dots().is_empty());
     assert_eq!(ui.get_photo_count(), 0);
     for epoch in [old_epoch, ui.get_session_epoch()] {
         handle_event(

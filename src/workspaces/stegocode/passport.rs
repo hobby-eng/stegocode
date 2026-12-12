@@ -230,22 +230,6 @@ pub fn photo(facts: &Facts, answer: Option<&Answer>, room: &str) -> Vec<Cell> {
     ]
 }
 
-/// The last job's report, a line a cell, or the cells it will fill.
-pub fn job(report: Option<&str>) -> Vec<Cell> {
-    match report {
-        Some(text) => text
-            .lines()
-            .filter(|line| !line.trim().is_empty())
-            .take(6)
-            .map(|line| cell("Report", line.trim(), ""))
-            .collect(),
-        None => ["Changes", "Density", "Time · memory", "Locking", "Output"]
-            .iter()
-            .map(|label| cell(label, "—", "After Save and verify."))
-            .collect(),
-    }
-}
-
 /// Encoding choices cannot be inferred from encrypted carrier bytes before recovery.
 pub fn recovery_method() -> Vec<Cell> {
     [

@@ -76,7 +76,6 @@ pub(super) fn switch_tab(ui: &Main, state: &mut State, tab: i32) {
     state.pending.clear();
     state.answer = None;
     state.asked = None;
-    state.report = None;
     state.pending_output = None;
     state.output = None;
     ui.set_output_label("Save to…".into());

@@ -99,7 +99,6 @@ pub(super) fn clear(ui: &Main, state: &mut State) {
     state.decoy_file = None;
     state.answer = None;
     state.asked = None;
-    state.report = None;
     state.pending_output = None;
     state.output = None;
     state.capacity = None;
@@ -114,24 +113,18 @@ pub(super) fn clear(ui: &Main, state: &mut State) {
         .store(state.fit_generation, std::sync::atomic::Ordering::Relaxed);
     ui.set_pw_dots("".into());
     ui.set_decoy_pw_dots("".into());
-    ui.set_msg_shown("".into());
     ui.set_message_text("".into());
     ui.set_decoy_text("".into());
     ui.set_spread(1);
     ui.set_threshold(2);
-    ui.set_message_lines(ModelRc::new(VecModel::default()));
-    ui.set_decoy_lines(ModelRc::new(VecModel::default()));
     ui.set_generated_lines(ModelRc::new(VecModel::default()));
-    ui.set_decoy_shown("".into());
     ui.set_payload_label("Choose a file".into());
     ui.set_decoy_label("Choose a decoy file".into());
     ui.set_preview_caption("".into());
     ui.set_selected(-1);
     ui.set_photo_cells(ModelRc::new(VecModel::default()));
     ui.set_photo_notices(ModelRc::new(VecModel::default()));
-    ui.set_job_cells(ModelRc::new(VecModel::default()));
     ui.set_toast("".into());
-    ui.set_fit_text("Type the secret text".into());
     show_rows(ui, state);
     show_protection(ui, state);
 }

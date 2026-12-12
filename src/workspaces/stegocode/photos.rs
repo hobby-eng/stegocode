@@ -30,8 +30,6 @@ pub struct Facts {
     pub status: String,
     /// Whether the core takes it.
     pub ok: bool,
-    /// The memory a job with it takes, in bytes.
-    pub memory: u64,
 }
 
 /// A photo read into the window.
@@ -93,10 +91,8 @@ pub fn load(name: String, bytes: Vec<u8>) -> Photo {
 
 fn describe(cover: &Cover, facts: &mut Facts) {
     let info = cover.info();
-    let capacity = cover.capacity(&Settings::default());
     facts.dims = format!("{} × {}", info.width, info.height);
     facts.format = format!("Baseline {}", info.subsampling);
-    facts.memory = capacity.memory_bytes;
     facts.container = format!(
         "Baseline {} · Q {} · {} scan{}",
         info.subsampling,

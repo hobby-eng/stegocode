@@ -1,8 +1,6 @@
 // The building blocks every part of the window shares.
 import { Theme } from "theme.slint";
-import { Action } from "controls.slint";
 import { ScrollView } from "std-widgets.slint";
-
 
 export struct Cell {
     label: string,
@@ -15,119 +13,6 @@ export struct Cell {
 export struct NoticeRow {
     title: string,
     text: string,
-}
-
-export component Card inherits Rectangle {
-    in property <color> frame: Theme.line;
-    in property <color> tint: Theme.panel;
-    background: tint;
-    border-radius: Theme.radius;
-    border-width: 1px;
-    border-color: frame;
-}
-
-export component Seg inherits Rectangle {
-    in property <[string]> items;
-    in-out property <int> current;
-    in property <color> on: Theme.sel;
-    callback changed();
-    height: Theme.new ? 32px : 30px;
-    border-radius: Theme.radius-sm;
-    background: Theme.panel2;
-    border-width: 1px;
-    border-color: Theme.line;
-    HorizontalLayout {
-        padding: 3px;
-        spacing: 2px;
-        for it[i] in root.items: Rectangle {
-            min-width: 48px;
-            border-radius: 7px;
-            background: i == root.current ? root.on : transparent;
-            HorizontalLayout {
-                padding-left: 10px;
-                padding-right: 10px;
-                Text {
-                    text: it;
-                    color: i == root.current ? Theme.text : Theme.muted;
-                    font-size: 12px;
-                    font-weight: i == root.current ? 600 : 400;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-            }
-            TouchArea { clicked => { root.current = i; root.changed(); } }
-        }
-    }
-}
-
-export component Pill inherits Rectangle {
-    in property <string> label;
-    in property <color> fg: Theme.soft;
-    in property <color> bg: Theme.raise;
-    in property <bool> dot: true;
-    height: Theme.new ? 24px : 22px;
-    border-radius: Theme.new ? 6px : 11px;
-    background: Theme.new ? transparent : bg;
-    HorizontalLayout {
-        padding-left: Theme.new ? 0px : 9px;
-        padding-right: 9px;
-        spacing: 8px;
-        if Theme.new && root.dot: VerticalLayout {
-            alignment: center;
-            Rectangle { width: 8px; height: 8px; border-radius: 4px; background: root.fg; }
-        }
-        Text { text: root.label; color: Theme.new ? Theme.soft : root.fg; font-size: Theme.new ? 13px : 11px; vertical-alignment: center; }
-    }
-}
-
-export component Label inherits Text {
-    vertical-stretch: 0;
-    max-height: 18px;
-    color: Theme.muted;
-    font-size: Theme.new ? 12px : 11px;
-    letter-spacing: Theme.new ? 0px : 0.6px;
-}
-
-// A field of our own: keys go to the host one by one, the field shows what the host gives back.
-export component SecretBox inherits FocusScope {
-    in property <string> shown;
-    in property <string> placeholder;
-    in property <bool> open;
-    in property <length> box-height: Theme.new ? 40px : 38px;
-    callback key(string, bool) -> bool;
-    callback paste(bool) -> bool;
-    property <bool> selected-all;
-    enabled: open;
-    height: box-height;
-    key-pressed(event) => {
-        if event.modifiers.control || event.modifiers.meta {
-            if event.text == "a" || event.text == "A" { root.selected-all = true; return accept; }
-            if event.text == "v" || event.text == "V" { if root.paste(root.selected-all) { root.selected-all = false; } return accept; }
-            return reject;
-        }
-        if root.key(event.text, root.selected-all) { root.selected-all = false; return accept; }
-        return reject;
-    }
-    Rectangle {
-        border-radius: Theme.radius-sm;
-        background: root.has-focus && root.selected-all ? Theme.sel : Theme.panel2;
-        border-width: 1px;
-        border-color: root.has-focus ? Theme.accent : Theme.line;
-        ScrollView {
-            x: 12px; y: 1px; width: parent.width - 24px; height: parent.height - 2px;
-            horizontal-scrollbar-policy: as-needed; vertical-scrollbar-policy: always-off;
-            content-width: Math.max(self.visible-width, value.preferred-width);
-            content-height: self.visible-height;
-            value := Text {
-                width: parent.width; height: parent.height;
-                horizontal-alignment: center; vertical-alignment: center;
-                text: root.shown == "" ? root.placeholder : root.shown;
-                color: root.shown == "" ? Theme.muted : Theme.text;
-                font-size: 13px;
-                TouchArea { clicked => { root.selected-all = false; root.focus(); } }
-            }
-        }
-    }
 }
 
 // A choice that opens a list below it.
@@ -177,25 +62,6 @@ export component Picker inherits Rectangle {
         }
     }
 }
-
-export component CellView inherits Rectangle {
-    in property <Cell> cell;
-    border-radius: 8px;
-    background: Theme.panel2;
-    border-width: 1px;
-    border-color: cell.warn ? Theme.bad : Theme.line2;
-    VerticalLayout {
-        padding: 10px;
-        spacing: 3px;
-        alignment: start;
-        Text { text: cell.label; color: Theme.muted; font-size: 11px; }
-        Text { text: cell.value; color: cell.warn ? Theme.bad : Theme.text; font-family: Theme.mono; font-size: 12px; wrap: word-wrap; }
-        Text { text: cell.note; color: Theme.muted; font-size: 11px; wrap: word-wrap; }
-    }
-}
-
-// Legacy callers use the same control, including its spacing and focus states.
-export component SmallButton inherits Action {}
 
 // One category per row, with separate equally sized value tiles.
 export component PassportRow inherits Rectangle {

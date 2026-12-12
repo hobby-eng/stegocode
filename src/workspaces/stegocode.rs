@@ -90,7 +90,6 @@ struct State {
     asks: Option<mpsc::Sender<Ask>>,
     answer: Option<(usize, Settings, Answer)>,
     asked: Option<(usize, Settings)>,
-    report: Option<String>,
     payload: Option<PathBuf>,
     decoy_file: Option<PathBuf>,
     fit_due: Option<std::time::Instant>,
@@ -127,7 +126,6 @@ pub fn run(
     ui.set_rows(ModelRc::new(VecModel::<PhotoRow>::default()));
     ui.set_count_text("No photos yet".into());
     ui.set_toast("Add photos to hide in or to read from".into());
-    ui.set_fit_text("Type the secret text".into());
 
     let (events, incoming) = mpsc::channel();
     let (tells, told) = mpsc::channel();
@@ -149,7 +147,6 @@ pub fn run(
     let _memory_timer = memory::wire(&ui, &state);
 
     wire_photos(&ui, &state, &events);
-    wire_fields(&ui, &state);
     protected_editor::wire(&ui, &state);
     wire_jobs(&ui, &state, &events);
     wire_settings(&ui, &state);
@@ -440,26 +437,6 @@ fn wire_photos(ui: &Main, state: &Rc<RefCell<State>>, events: &mpsc::Sender<task
         }
         refresh(&ui, &mut state, true);
     });
-    let weak = ui.as_weak();
-    let changed = Rc::clone(state);
-    ui.on_rename_selected(move |name| {
-        let Some(ui) = weak.upgrade() else { return };
-        let mut state = changed.borrow_mut();
-        let name = name.trim().to_owned();
-        let Some(photo) = usize::try_from(ui.get_selected())
-            .ok()
-            .and_then(|at| state.photos.get_mut(at))
-        else {
-            return;
-        };
-        if name.is_empty() {
-            return;
-        }
-        photo.facts.name.clone_from(&name);
-        ui.set_preview_caption(caption(photo).into());
-        ui.set_toast(format!("The photo will be listed as {name}").into());
-        show_rows(&ui, &state);
-    });
 }
 
 /// Shows photo `at` in the carrier details and the passport.
@@ -467,7 +444,6 @@ fn select(ui: &Main, state: &mut State, at: i32) {
     ui.set_selected(at);
     if let Some(photo) = usize::try_from(at).ok().and_then(|at| state.photos.get(at)) {
         ui.set_preview_caption(caption(photo).into());
-        ui.set_rename_text(photo.facts.name.clone().into());
     }
     refresh(ui, state, false);
 }
@@ -499,34 +475,6 @@ fn show_rows(ui: &Main, state: &State) {
     ui.set_rows(ModelRc::new(VecModel::from(rows)));
     let ready = state.photos.iter().filter(|photo| photo.facts.ok).count();
     ui.set_count_text(format!("{} photos · {ready} ready", state.photos.len()).into());
-    let chips: Vec<SharedString> = state
-        .photos
-        .iter()
-        .filter(|photo| photo.facts.ok)
-        .take(3)
-        .map(|photo| photo.facts.name.clone().into())
-        .collect();
-    ui.set_chips(ModelRc::new(VecModel::from(chips)));
-    let largest = state.photos.iter().map(|photo| photo.facts.memory).max();
-    let free = secret_protection_core::available_memory().unwrap_or(0);
-    ui.set_memory_text(
-        match largest {
-            Some(largest) => format!(
-                "Largest job about {:.1} GB of memory · {:.1} GB free",
-                gigabytes(largest),
-                gigabytes(free)
-            ),
-            None => format!("{:.1} GB of memory free", gigabytes(free)),
-        }
-        .into(),
-    );
-}
-
-fn gigabytes(bytes: u64) -> f64 {
-    // A display figure: two decimals of a gigabyte are all the window shows.
-    #[allow(clippy::cast_precision_loss, reason = "a rounded figure for display")]
-    let bytes = bytes as f64;
-    bytes / 1e9
 }
 
 fn handle_answers(ui: &Main, state: &mut State, answers: Vec<Tell>) {
@@ -665,17 +613,6 @@ fn refresh(ui: &Main, state: &mut State, rooms: bool) {
             ui.get_read_behind()
         },
     ))));
-    ui.set_job_cells(ModelRc::new(VecModel::from(passport::job(
-        state.report.as_deref(),
-    ))));
-    ui.set_room_title(
-        if settings.mode == Mode::Standard {
-            "Est. room"
-        } else {
-            "Est. secret"
-        }
-        .into(),
-    );
     show_photo_passport(ui, state);
 }
 
@@ -720,50 +657,10 @@ fn show_photo_passport(ui: &Main, state: &mut State) {
 // ---------------------------------------------------------------------------------------------
 // Secret fields.
 
-fn wire_fields(ui: &Main, state: &Rc<RefCell<State>>) {
-    for (field, register) in [
-        (PASSWORD, Main::on_pw_key as fn(&Main, _)),
-        (TEXT, Main::on_msg_key),
-        (DECOY_TEXT, Main::on_decoy_key),
-        (DECOY_PASSWORD, Main::on_decoy_pw_key),
-    ] {
-        let weak = ui.as_weak();
-        let changed = Rc::clone(state);
-        register(ui, move |key: SharedString| {
-            let Some(ui) = weak.upgrade() else {
-                return false;
-            };
-            let mut state = changed.borrow_mut();
-            if ui.get_busy() {
-                return false;
-            }
-            let Some(fields) = state.fields.as_mut() else {
-                return false;
-            };
-            let taken = fields.key(field, key.as_str()).unwrap_or_else(|error| {
-                ui.set_toast(error.into());
-                false
-            });
-            if taken && matches!(field, PASSWORD | DECOY_PASSWORD) {
-                ui.invoke_close_generator();
-            }
-            show_fields(&ui, fields);
-            if taken {
-                sizing::schedule(&ui, &mut state);
-            }
-            taken
-        });
-    }
-}
-
 fn show_fields(ui: &Main, fields: &Fields) {
     ui.set_pw_dots(fields.password_shown(PASSWORD, ui.get_password_visible()));
-    ui.set_msg_shown(fields.shown(TEXT).into());
-    ui.set_message_lines(fields.display_lines(TEXT));
     ui.set_message_text(fields.display_text(TEXT));
     ui.set_decoy_text(fields.display_text(DECOY_TEXT));
-    ui.set_decoy_lines(fields.display_lines(DECOY_TEXT));
-    ui.set_decoy_shown(fields.shown(DECOY_TEXT).into());
     ui.set_decoy_pw_dots(fields.password_shown(DECOY_PASSWORD, ui.get_decoy_password_visible()));
 }
 
@@ -779,8 +676,6 @@ fn show_protection(ui: &Main, state: &State) {
     ui.set_protection(text.into());
     ui.set_protected(ok);
     ui.set_secrets_open(ok && state.fields.is_some());
-    ui.set_self_test(format!("Self-test {}", state.self_test).into());
-    ui.set_self_test_ok(state.worker_ready);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -884,7 +779,6 @@ fn handle_event(ui: &Main, state: &mut State, event: tasks::Event) {
                 Ok(done) => done.report,
             };
             ui.set_toast(report.lines().last().unwrap_or_default().into());
-            state.report = Some(report);
             if !entry::after_operation(ui, state, succeeded, terminated) {
                 refresh(ui, state, false);
             }

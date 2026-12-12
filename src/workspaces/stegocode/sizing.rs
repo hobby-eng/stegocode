@@ -70,8 +70,6 @@ pub(super) fn schedule(ui: &Main, state: &mut State) {
     show_photo_passport(ui, state);
     ui.set_capacity_note("Calculating…".into());
     presentation::show_capacity(ui, state);
-    ui.set_fits(false);
-    ui.set_fit_text("Calculating the complete set…".into());
 }
 
 pub(super) fn poll(ui: &Main, state: &mut State) {
@@ -108,13 +106,11 @@ pub(super) fn poll(ui: &Main, state: &mut State) {
                 .as_ref()
                 .is_none_or(|asks| asks.send(Ask::Fit(request)).is_err())
             {
-                ui.set_fit_text("The capacity thread is unavailable.".into());
                 ui.set_capacity_note("Capacity unavailable".into());
             }
         }
         Err(error) => {
-            ui.set_capacity_note(error.clone().into());
-            ui.set_fit_text(error.into());
+            ui.set_capacity_note(error.into());
         }
     }
 }
@@ -252,31 +248,6 @@ pub(super) fn show(ui: &Main, state: &mut State, result: Result<Estimate, String
             };
             ui.set_capacity_note(note.into());
             presentation::show_capacity(ui, state);
-            let text = |room: stego_core::Room| {
-                format!(
-                    "{} / {}",
-                    photos::bytes_text(room.needed),
-                    photos::bytes_text(room.recommended)
-                )
-            };
-            let second = fit
-                .decoy
-                .map_or_else(String::new, |room| format!("\nDecoy: {}", text(room)));
-            let status = if !estimate.complete {
-                "Provisional capacity; enter the payloads to check their fit"
-            } else if good {
-                "Fits at selected rate"
-            } else {
-                "Exceeds selected rate"
-            };
-            ui.set_fits(good);
-            ui.set_fit_text(
-                format!(
-                    "{status}\nSecret: {}{second}\nEstimate; writing verifies the result.",
-                    text(fit.secret)
-                )
-                .into(),
-            );
         }
         Err(error) => {
             state.capacity = None;
@@ -288,8 +259,6 @@ pub(super) fn show(ui: &Main, state: &mut State, result: Result<Estimate, String
             show_photo_passport(ui, state);
             presentation::show_capacity(ui, state);
             ui.set_capacity_note(format!("Cannot calculate: {error}").into());
-            ui.set_fits(false);
-            ui.set_fit_text(format!("Cannot calculate: {error}").into());
         }
     }
 }

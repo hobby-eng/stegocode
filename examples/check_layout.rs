@@ -209,10 +209,6 @@ fn fill(ui: &Main) {
     ui.set_payload_label("A deliberately very long public fixture filename.bin · 32 B".into());
     ui.set_mode_i(2);
     ui.set_kind(1);
-    ui.set_fit_text(
-        "Fits at selected rate\nSecret: 32 B / 3.4 KiB\nEstimate; writing verifies the result."
-            .into(),
-    );
 }
 
 /// The password generator and the memory preparation, as they open over the screen.

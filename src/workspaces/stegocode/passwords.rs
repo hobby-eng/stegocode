@@ -154,14 +154,8 @@ fn field_index(index: i32) -> Option<usize> {
 fn editable(ui: &Main) -> bool {
     ui.get_secrets_open() && !ui.get_busy()
 }
-fn edit_password(
-    ui: &Main,
-    state: &mut State,
-    index: i32,
-    text: &str,
-    replace: bool,
-    pasted: bool,
-) -> bool {
+/// Empties a password field; refused while a job runs or the session is closed.
+fn clear_password(ui: &Main, state: &mut State, index: i32) -> bool {
     if !editable(ui) {
         return false;
     }
@@ -171,12 +165,7 @@ fn edit_password(
     let Some(fields) = state.fields.as_mut() else {
         return false;
     };
-    let result = if pasted {
-        fields.password_insert(field, text, replace).map(|()| true)
-    } else {
-        fields.password_edit(field, text, replace)
-    };
-    match result {
+    match fields.password_edit(field, "\u{8}", true) {
         Ok(true) => {
             ui.invoke_close_generator();
             show_fields(ui, fields);
@@ -191,66 +180,12 @@ fn edit_password(
     }
 }
 fn wire_editing(ui: &Main, state: &Rc<RefCell<State>>) {
-    let (weak, state_edit) = (ui.as_weak(), Rc::clone(state));
-    ui.on_password_edit(move |index, key, replace| {
-        let Some(ui) = weak.upgrade() else {
-            return false;
-        };
-        edit_password(
-            &ui,
-            &mut state_edit.borrow_mut(),
-            index,
-            &key,
-            replace,
-            false,
-        )
-    });
-    let (weak, state_paste) = (ui.as_weak(), Rc::clone(state));
-    ui.on_paste_password(move |index, replace| {
-        let Some(ui) = weak.upgrade() else {
-            return false;
-        };
-        if !editable(&ui) || field_index(index).is_none() {
-            return false;
-        }
-        // Slint 1.19 exposes clipboard access through its pinned context API. Read only
-        // for an explicit paste command. The temporary String uses our zeroing allocator.
-        let result = slint::private_unstable_api::ensure_context()
-            .map_err(|e| e.to_string())
-            .and_then(|context| {
-                context
-                    .platform()
-                    .clipboard_text(slint::platform::Clipboard::DefaultClipboard)
-                    .ok_or_else(|| "No text is available from the clipboard.".to_owned())
-            });
-        match result {
-            Ok(text) => edit_password(
-                &ui,
-                &mut state_paste.borrow_mut(),
-                index,
-                &text,
-                replace,
-                true,
-            ),
-            Err(error) => {
-                ui.set_toast(error.into());
-                false
-            }
-        }
-    });
     let (weak, state_clear) = (ui.as_weak(), Rc::clone(state));
     ui.on_clear_password(move |index| {
         let Some(ui) = weak.upgrade() else {
             return;
         };
-        edit_password(
-            &ui,
-            &mut state_clear.borrow_mut(),
-            index,
-            "\u{8}",
-            true,
-            false,
-        );
+        clear_password(&ui, &mut state_clear.borrow_mut(), index);
     });
     let (weak, state_show) = (ui.as_weak(), Rc::clone(state));
     ui.on_toggle_password(move |index| {
@@ -315,18 +250,19 @@ pub(super) fn check_editing(ui: &Main, clipboard: &Rc<RefCell<String>>) -> Resul
     }));
     wire_editing(ui, &state);
     ui.set_secrets_open(true);
-    *clipboard.borrow_mut() = "public pasted password".into();
-    assert!(ui.invoke_paste_password(0, true));
+    let type_password = |text: &str| -> Result<(), String> {
+        let mut state = state.borrow_mut();
+        let fields = state.fields.as_mut().ok_or("The test fields are closed.")?;
+        fields.password_insert(PASSWORD, text, true)?;
+        show_fields(ui, fields);
+        Ok(())
+    };
+    type_password("public typed password")?;
     assert!(!ui.get_pw_dots().contains("public"));
     ui.invoke_toggle_password(0);
-    assert_eq!(ui.get_pw_dots(), "public pasted password");
+    assert_eq!(ui.get_pw_dots(), "public typed password");
     assert!(!ui.get_decoy_password_visible());
-    *clipboard.borrow_mut() = "refused\ntext".into();
-    assert!(!ui.invoke_paste_password(0, true));
-    assert_eq!(ui.get_pw_dots(), "public pasted password");
-    assert!(ui.invoke_password_edit(0, "replacement".into(), true));
-    assert_eq!(ui.get_pw_dots(), "replacement");
-    assert!(ui.invoke_password_edit(0, "\u{8}".into(), true));
+    ui.invoke_clear_password(0);
     assert!(ui.get_pw_dots().is_empty());
     ui.set_generated_lines(ModelRc::new(VecModel::from(vec![SharedString::from(
         "public generated fixture",
@@ -339,13 +275,19 @@ pub(super) fn check_editing(ui: &Main, clipboard: &Rc<RefCell<String>>) -> Resul
     *clipboard.borrow_mut() = "unchanged".into();
     ui.invoke_copy_generated_password();
     assert_eq!(*clipboard.borrow(), "unchanged");
+    // A running job and a closed session refuse clearing and revealing.
+    type_password("public kept password")?;
     ui.set_busy(true);
-    assert!(!ui.invoke_paste_password(0, true));
+    ui.invoke_clear_password(0);
+    assert_eq!(ui.get_pw_dots(), "public kept password");
     ui.set_busy(false);
     hide_passwords(ui, &state.borrow());
     assert!(!ui.get_password_visible() && !ui.get_decoy_password_visible());
     ui.set_secrets_open(false);
-    assert!(!ui.invoke_paste_password(0, true));
+    ui.invoke_toggle_password(0);
+    assert!(!ui.get_password_visible());
+    ui.invoke_clear_password(0);
+    assert!(!ui.get_pw_dots().is_empty());
     Ok(())
 }
 #[cfg(test)]
