@@ -81,6 +81,16 @@ Acceptance: test every close path, cancellation and publication.
 - [ ] Interface translations: English source plus German, Chinese, Russian, French, Italian and
       Spanish through Slint's bundled catalogs (build.rs with slint-build); parked work in
       tmp/stegocode-i18n-wip; the hosted window takes the language from Appearance.
+- [ ] Shared widgets with Medley: the theme and the common widgets kept once in `ui/common` and
+      given to Medley as a Slint library path (`links = "stegocode"`, `cargo:ui=`). The shared
+      theme takes Medley's extra tokens and lets the host add its own skins; Medley keeps its own
+      widgets, menus and gallery. It lands before accessibility, in the release where Medley
+      switches to it, and Medley's layout renders stay the same in Graphite, Light and Night.
+- [ ] Accessibility for screen readers, keyboard-only use and colour-blind people, released
+      together with Medley's. The shared widgets get it once. Secret texts, passwords and generated
+      passwords have no node in the accessibility tree, so nothing can read, focus or write them
+      through it; a test walks the whole tree in the standalone and the hosted window to prove it.
+      Parked work in tmp/stegocode-a11y-wip.
 - [ ] Flatpak and Snap packages for Linux, each designed for its sandbox before release (see below).
 
 Inside a Flatpak or Snap sandbox the program cannot do what it does on the host today:
