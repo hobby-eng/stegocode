@@ -1,0 +1,56 @@
+// The full self-test's result: every check with its outcome, the total and the time.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Action, Heading } from "controls.slint";
+
+export struct CheckRow { name: string, passed: bool }
+
+export component SelfTestDialog inherits Rectangle {
+    in property <bool> running;
+    in property <[CheckRow]> rows;
+    in property <string> summary;
+    in property <bool> available: true;
+    callback copy-report();
+    callback run-again();
+    callback close();
+    background: Theme.panel;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.edge;
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape { root.close(); return accept; }
+            return reject;
+        }
+        VerticalLayout { padding: 20px; spacing: 12px;
+            HorizontalLayout { spacing: 12px;
+                Heading { text: "Full self-test"; font-size: 18px; horizontal-stretch: 1; }
+                Action { text: "Close"; width: 72px; clicked => { root.close(); } }
+            }
+            Text { text: root.summary; color: Theme.soft; font-size: 12px; wrap: word-wrap; }
+            if root.running: Rectangle { height: 6px; background: Theme.panel2; border-radius: 3px; clip: true;
+                Rectangle { height: parent.height; width: parent.width * 0.25; x: Math.mod(animation-tick() / 1ms, 1800) / 1800 * parent.width; background: Theme.accent; border-radius: 3px; }
+            }
+            Rectangle { vertical-stretch: 1; min-height: 120px; background: Theme.panel2; border-radius: 6px; border-width: 1px; border-color: Theme.line;
+                ScrollView { horizontal-scrollbar-policy: always-off; content-width: self.visible-width;
+                    VerticalLayout { padding: 10px; spacing: 4px; alignment: start;
+                        for row in root.rows: HorizontalLayout { spacing: 8px;
+                            VerticalLayout { alignment: start; padding-top: 1px;
+                                Image { width: 16px; height: 16px; colorize: row.passed ? Theme.good : Theme.bad;
+                                    source: row.passed ? @image-url("../assets/imgIconCheck.svg") : @image-url("../assets/imgIconCross.svg"); }
+                            }
+                            Text { text: row.name; color: Theme.text; font-size: 12px; wrap: word-wrap; horizontal-stretch: 1; }
+                            Text { text: row.passed ? "passed" : "failed"; color: row.passed ? Theme.muted : Theme.bad; font-size: 11px; vertical-alignment: top; horizontal-stretch: 0; }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout { spacing: 10px;
+                Rectangle { horizontal-stretch: 1; }
+                Action { text: "Copy report"; height: Theme.field-height; available: !root.running && root.rows.length > 0; clicked => { root.copy-report(); } }
+                Action { text: "Run again"; width: 120px; height: Theme.field-height; primary: true; available: !root.running && root.available; clicked => { root.run-again(); } }
+            }
+        }
+    }
+}

@@ -87,6 +87,7 @@ fn asynchronous_results_and_destination_keep_the_current_state()
     }
     check_settings_dialog(&ui);
     check_profile(&ui, &clipboard)?;
+    check_full_self_test(&ui);
     passwords::check_editing(&ui, &clipboard)?;
     protected_editor::check_editing(&ui, &clipboard)?;
     let layout_output = std::env::var_os("STEGOCODE_LAYOUT_OUTPUT").map(PathBuf::from);
@@ -669,4 +670,50 @@ fn check_profile(ui: &Main, clipboard: &Rc<RefCell<String>>) -> Result<(), Strin
     settings::start(ui);
     ui.set_pim_i(0);
     Ok(())
+}
+
+/// A full self-test's reply fills its dialog, saves nothing and frees the window; a test that
+/// cannot start says why.
+fn check_full_self_test(ui: &Main) {
+    use slint::Model;
+    for (result, rows, summary) in [
+        (
+            Ok(tasks::Completion {
+                report: "Pass · SHA-256: FIPS 180-2 B.1\nPass · A whole job\n".into(),
+                published: false,
+            }),
+            2,
+            "2 of 2 checks passed",
+        ),
+        (
+            Err("Pass · SHA-256: FIPS 180-2 B.1\nFail · Argon2id: RFC 9106 5.3\n".into()),
+            2,
+            "1 of 2 checks passed",
+        ),
+        (
+            Err(crate::jobs::WORKER_END_ERROR.into()),
+            0,
+            "The self-test did not complete",
+        ),
+    ] {
+        let mut testing = State {
+            running: Some(Running::SelfTest(std::time::Instant::now())),
+            photos: vec![photo(1)],
+            fit_generation: 4,
+            ..Default::default()
+        };
+        ui.set_busy(true);
+        ui.set_self_test_running(true);
+        handle_event(ui, &mut testing, tasks::Event::Finished(result));
+        assert!(!ui.get_busy() && !ui.get_self_test_running());
+        assert_eq!(ui.get_self_test_rows().row_count(), rows);
+        assert!(ui.get_self_test_summary().starts_with(summary));
+        assert!(testing.running.is_none() && testing.saved_generation.is_none());
+        assert_eq!(testing.photos.len(), 1);
+    }
+    let mut refused = State::default();
+    self_test::start(ui, &mut refused);
+    assert!(ui.get_self_test_summary().contains("did not start"));
+    assert!(refused.running.is_none() && !ui.get_busy());
+    ui.invoke_hide_self_test();
 }

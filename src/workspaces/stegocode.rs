@@ -18,6 +18,7 @@ mod photos;
 mod presentation;
 mod progress;
 mod protected_editor;
+mod self_test;
 mod settings;
 mod sizing;
 mod tasks;
@@ -42,8 +43,8 @@ use photos::{Answer, Facts};
 
 slint::slint! {
     #[edition = "1.19"]
-    import { Main, PhotoRow, Cell, NoticeRow, SettingsCheck, Help, HelpEntry, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition } from "../../ui/app.slint";
-    export { Main, PhotoRow, Cell, NoticeRow, SettingsCheck, Help, HelpEntry, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition }
+    import { Main, PhotoRow, Cell, NoticeRow, SettingsCheck, Help, HelpEntry, CheckRow, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition } from "../../ui/app.slint";
+    export { Main, PhotoRow, Cell, NoticeRow, SettingsCheck, Help, HelpEntry, CheckRow, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition }
 }
 
 /// File choices: photos to add, a new output.
@@ -59,6 +60,12 @@ struct Photo {
     hash: [u8; 32],
     bytes: Arc<Vec<u8>>,
     room: Option<usize>,
+}
+
+/// A job the window runs besides hiding and reading; its reply goes to its own dialog.
+enum Running {
+    /// The full self-test, and when it started.
+    SelfTest(std::time::Instant),
 }
 
 /// Work for the thread that reads photos and asks the core about them, so the window never waits.
@@ -111,6 +118,10 @@ struct State {
     fit_clock: Arc<std::sync::atomic::AtomicU64>,
     /// The settings in force when the settings dialog opened, for its Cancel.
     settings_snapshot: Option<settings::Snapshot>,
+    /// The job in flight when it is not a hide or a read.
+    running: Option<Running>,
+    /// The last full self-test's report, for Copy report; public check names only.
+    self_test_report: String,
 }
 
 /// Opens the StegoCode window. Admission runs as soon as the core's worker is ready; the paths
@@ -155,6 +166,7 @@ pub fn run(
     wire_settings(&ui, &state);
     settings::wire(&ui, &state);
     help::wire(&ui);
+    self_test::wire(&ui, &state);
     presentation::wire(&ui, &state);
     passwords::wire(&ui, &state);
     let _desktop_timer = desktop::wire(&ui, &state);
@@ -744,6 +756,10 @@ fn handle_event(ui: &Main, state: &mut State, event: tasks::Event) {
             }
         }
         tasks::Event::Finished(result) => {
+            if let Some(Running::SelfTest(started)) = state.running.take() {
+                finish_self_test(ui, state, started, result);
+                return;
+            }
             let stopped = state
                 .cancellation
                 .take()
@@ -828,6 +844,25 @@ fn handle_event(ui: &Main, state: &mut State, event: tasks::Event) {
             }
         }
         tasks::Event::Picked(..) => {}
+    }
+}
+
+/// The full self-test's reply fills its dialog; it saves nothing, but a pending leave goes on.
+fn finish_self_test(
+    ui: &Main,
+    state: &mut State,
+    started: std::time::Instant,
+    result: Result<tasks::Completion, String>,
+) {
+    state.cancellation = None;
+    ui.set_busy(false);
+    let terminated = result
+        .as_ref()
+        .err()
+        .is_none_or(|error| error != crate::jobs::WORKER_END_ERROR);
+    self_test::finish(ui, state, started, result.map(|done| done.report));
+    if !entry::after_operation(ui, state, false, terminated) {
+        refresh(ui, state, false);
     }
 }
 

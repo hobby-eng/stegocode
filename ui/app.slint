@@ -13,7 +13,8 @@ import { SecretText } from "common/secret-text.slint";
 import { WorkFactors } from "common/work-factors.slint";
 import { SettingsDialog, SettingsCheck } from "common/settings-dialog.slint";
 import { Help, HelpEntry, HelpLabel, HelpMarker } from "common/help.slint";
-export { Cell, NoticeRow, Theme, PhotoRow, SettingsCheck, Help, HelpEntry }
+import { SelfTestDialog, CheckRow } from "common/self-test-dialog.slint";
+export { Cell, NoticeRow, Theme, PhotoRow, SettingsCheck, Help, HelpEntry, CheckRow }
 export component Main inherits Window {
     init => { Theme.v = 3; Palette.color-scheme = ColorScheme.dark; }
     title: "StegoCode";
@@ -153,6 +154,17 @@ export component Main inherits Window {
     show-settings-popup() => { root.settings-visible = true; settings-popup.show(); }
     callback hide-settings-popup();
     hide-settings-popup() => { root.settings-visible = false; settings-popup.close(); }
+    // The full self-test, run on request in a fresh worker.
+    in property <bool> self-test-running;
+    in property <[CheckRow]> self-test-rows;
+    in property <string> self-test-summary;
+    callback run-full-self-test();
+    callback copy-self-test-report();
+    in-out property <bool> self-test-visible;
+    callback show-self-test();
+    show-self-test() => { root.self-test-visible = true; self-test-popup.show(); }
+    callback hide-self-test();
+    hide-self-test() => { root.self-test-visible = false; self-test-popup.close(); }
     in-out property <int> length-i;
     in-out property <int> pim-i;
     in property <[Cell]> method-cells;
@@ -266,8 +278,9 @@ export component Main inherits Window {
                     }
                 }
                 tools-menu := PopupWindow { x: view-entry.x + view-entry.width + 2px; y: 32px; width: 220px;
-                    Rectangle { background: Theme.raise; VerticalLayout { padding: 8px;
+                    Rectangle { background: Theme.raise; VerticalLayout { padding: 8px; spacing: 4px;
                         MenuButton { text: "Prepare memory…"; clicked => { root.show-memory-preparation(); tools-menu.close(); } }
+                        MenuButton { text: "Full self-test…"; clicked => { tools-menu.close(); root.run-full-self-test(); } }
                     } }
                 }
                 help-menu := PopupWindow { x: help-entry.x; y: 32px; width: 280px;
@@ -581,6 +594,19 @@ export component Main inherits Window {
             paste-profile => { root.paste-profile(); }
             cancel => { root.cancel-settings(); }
             done => { root.done-settings(); }
+        }
+    }
+    self-test-popup := PopupWindow { close-policy: no-auto-close;
+        width: 600px;
+        height: Math.min(root.height - 80px, 540px);
+        x: (root.width - 600px) / 2;
+        y: Math.max(40px, (root.height - Math.min(root.height - 80px, 540px)) / 2);
+        SelfTestDialog { width: parent.width; height: parent.height;
+            running: root.self-test-running; rows: root.self-test-rows; summary: root.self-test-summary;
+            available: root.protected && !root.busy;
+            copy-report => { root.copy-self-test-report(); }
+            run-again => { root.run-full-self-test(); }
+            close => { root.hide-self-test(); }
         }
     }
     generator-popup := PopupWindow { close-policy: no-auto-close; x: root.width / 2 - 230px; y: 160px; width: 460px;

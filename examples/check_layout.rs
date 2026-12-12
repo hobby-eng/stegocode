@@ -9,8 +9,8 @@ use slint::{
 use std::{path::Path, rc::Rc};
 slint::slint! {
     #[edition = "1.19"]
-    import { Main, PhotoRow, Cell, NoticeRow, Help, HelpEntry, Theme } from "../ui/app.slint";
-    export { Main, PhotoRow, Cell, NoticeRow, Help, HelpEntry, Theme }
+    import { Main, PhotoRow, Cell, NoticeRow, Help, HelpEntry, CheckRow, Theme } from "../ui/app.slint";
+    export { Main, PhotoRow, Cell, NoticeRow, Help, HelpEntry, CheckRow, Theme }
 }
 #[path = "../src/workspaces/stegocode/layout_check.rs"]
 mod layout_check;
@@ -249,6 +249,31 @@ fn popups(ui: &Main, output: &Path) -> Result<()> {
     save(ui, output, "help-popover.png")?;
     click(ui, 700., 380.);
     ui.invoke_hide_settings_popup();
+    // The full self-test's dialog with the checks of a finished run.
+    let checks = [
+        "SHA-256: FIPS 180-2 B.1",
+        "HKDF-SHA-256: RFC 5869 A.1",
+        "XChaCha20-Poly1305: draft-irtf-cfrg-xchacha A.1",
+        "Argon2id: RFC 9106 5.3",
+        "Reed–Solomon: 01 02 03 04 gives parity 45 5E",
+        "Shamir and dispersal: 2 of 3 open, 1 does not (round trip)",
+        "Argon2id at the default 128 MiB: the reference implementation's answer",
+        "A whole job: hide in the sample photo and read back (round trip)",
+    ];
+    ui.set_self_test_rows(ModelRc::new(VecModel::from(
+        checks
+            .iter()
+            .map(|name| CheckRow {
+                name: (*name).into(),
+                passed: true,
+            })
+            .collect::<Vec<_>>(),
+    )));
+    ui.set_self_test_summary("8 of 8 checks passed in 38 s. Published known answers for every algorithm, then a whole hide-and-read job on the built-in sample photo.".into());
+    ui.set_protected(true);
+    ui.invoke_show_self_test();
+    save(ui, output, "self-test.png")?;
+    ui.invoke_hide_self_test();
     ui.invoke_hide_leave_prompt();
     ui.invoke_close_generator();
     Ok(())
