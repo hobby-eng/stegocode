@@ -302,6 +302,9 @@ fn menus(ui: &Main, output: &Path) -> Result<()> {
         // A click outside the open menu closes it before the next one opens.
         click(ui, 700., 80.);
     }
+    ui.invoke_show_shortcuts();
+    save(ui, output, "keyboard-shortcuts.png")?;
+    ui.invoke_hide_shortcuts();
     for (index, point) in std::env::args().skip(5).enumerate() {
         let (x, y) = point.split_once(',').ok_or("Expected x,y probe point")?;
         click(ui, x.parse()?, y.parse()?);

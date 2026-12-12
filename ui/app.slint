@@ -221,6 +221,11 @@ export component Main inherits Window {
     show-leave-prompt() => { root.leave-prompt-visible = true; leave-popup.show(); }
     callback hide-leave-prompt();
     hide-leave-prompt() => { root.leave-prompt-visible = false; leave-popup.close(); }
+    // The list of keyboard shortcuts, from the Help menu.
+    callback show-shortcuts();
+    show-shortcuts() => { keys-popup.show(); }
+    callback hide-shortcuts();
+    hide-shortcuts() => { keys-popup.close(); }
     callback clear-session();
     forward-focus: shortcuts;
     shortcuts := FocusScope {
@@ -233,6 +238,11 @@ export component Main inherits Window {
             if e.modifiers.control && (e.text == "m" || e.text == "M") {
                 root.menu-visible = !root.menu-visible; return accept;
             }
+            if e.modifiers.control && (e.text == "o" || e.text == "O") { root.add-files(); return accept; }
+            if e.modifiers.control && !root.hosted && (e.text == "q" || e.text == "Q") { root.close(); return accept; }
+            if e.modifiers.control && e.text == "1" { root.depth = 0; return accept; }
+            if e.modifiers.control && e.text == "2" { root.depth = 1; return accept; }
+            if e.text == Key.F1 { Help.open-guide("guide"); return accept; }
             return reject;
         }
         VerticalLayout {
@@ -278,43 +288,56 @@ export component Main inherits Window {
             if root.menu-visible: Rectangle { background: Theme.panel; height: 32px;
                 HorizontalLayout { padding-left: 16px; padding-right: 16px; spacing: 2px;
                     file-entry := MenuButton { text: "File"; clicked => { file-menu.show(); } }
-                    view-entry := MenuButton { text: "View"; clicked => { view-menu.show({x: 0px, y: 0px}); } }
+                    view-entry := MenuButton { text: "View"; clicked => { view-menu.show(); } }
                     if root.depth == 1: MenuButton { text: "Tools"; clicked => { tools-menu.show(); } }
                     help-entry := MenuButton { text: "Help"; clicked => { help-menu.show(); } }
                     Rectangle { horizontal-stretch: 1; }
                     MenuButton { text: root.menu-visible ? "Hide menu" : "Show menu"; clicked => { root.menu-visible = !root.menu-visible; } }
                 }
                 Rule { y: parent.height - 1px; width: parent.width; }
-                file-menu := PopupWindow { x: file-entry.x; y: 32px; width: 240px;
-                    Rectangle { background: Theme.raise; VerticalLayout { padding: 8px; spacing: 4px;
-                        MenuButton { text: "Add files…"; clicked => { root.add-files(); file-menu.close(); } }
-                        Rule {}
-                        MenuButton { text: "Exit"; clicked => { file-menu.close(); root.close(); } }
-                    } }
-                }
-                Rectangle { x: view-entry.x; y: 32px; width: 0px; height: 0px;
-                    view-menu := ContextMenuArea {
-                        Menu {
-                            Menu { title: "Appearance";
-                                MenuItem { title: "Graphite"; checkable: true; checked: Theme.v == 3; activated => { Theme.v = 3; } }
-                                MenuItem { title: "Light"; checkable: true; checked: Theme.v == 4; activated => { Theme.v = 4; } }
-                                MenuItem { title: "Night"; checkable: true; checked: Theme.v == 1; activated => { Theme.v = 1; } }
-                            }
+                file-menu := PopupWindow { x: file-entry.x; y: 32px; width: 260px;
+                    Rectangle { background: Theme.raise; border-width: 1px; border-color: Theme.line; border-radius: 6px;
+                        VerticalLayout { padding: 6px; spacing: 2px;
+                            MenuButton { text: "Add files…"; shortcut: "Ctrl+O"; clicked => { file-menu.close(); root.add-files(); } }
+                            MenuButton { text: (root.tab == 0 && root.photo-count == 1) || (root.tab == 1 && root.recovery-action != 0) ? "Choose output file…" : "Choose output folder…"; available: !root.busy; clicked => { file-menu.close(); root.choose-output(); } }
+                            MenuButton { text: "Clear session"; available: !root.busy; clicked => { file-menu.close(); root.clear-session(); } }
+                            Rule {}
+                            MenuButton { text: root.hosted ? "Back to Medley" : "Exit"; shortcut: root.hosted ? "Ctrl+F5" : "Ctrl+Q"; clicked => { file-menu.close(); if root.hosted { root.close-session(); } else { root.close(); } } }
                         }
                     }
                 }
-                tools-menu := PopupWindow { x: view-entry.x + view-entry.width + 2px; y: 32px; width: 220px;
-                    Rectangle { background: Theme.raise; VerticalLayout { padding: 8px; spacing: 4px;
-                        MenuButton { text: "Prepare memory…"; clicked => { root.show-memory-preparation(); tools-menu.close(); } }
-                        MenuButton { text: "Inspect selected photo…"; clicked => { tools-menu.close(); root.inspect-photo(); } }
-                        if root.tab == 0: MenuButton { text: "Capacity report…"; clicked => { tools-menu.close(); root.capacity-report(); } }
-                        MenuButton { text: "Full self-test…"; clicked => { tools-menu.close(); root.run-full-self-test(); } }
-                    } }
+                view-menu := PopupWindow { x: view-entry.x; y: 32px; width: 230px;
+                    Rectangle { background: Theme.raise; border-width: 1px; border-color: Theme.line; border-radius: 6px;
+                        VerticalLayout { padding: 6px; spacing: 2px;
+                            MenuButton { text: "Simple"; shortcut: "Ctrl+1"; checkable: true; checked: root.depth == 0; clicked => { view-menu.close(); root.depth = 0; } }
+                            MenuButton { text: "Advanced"; shortcut: "Ctrl+2"; checkable: true; checked: root.depth == 1; clicked => { view-menu.close(); root.depth = 1; } }
+                            Rule {}
+                            HorizontalLayout { padding-left: 34px; height: 24px; Caption { text: "Appearance"; font-size: 11px; color: Theme.muted; } }
+                            MenuButton { text: "Graphite"; checkable: true; checked: Theme.v == 3; clicked => { view-menu.close(); Theme.v = 3; } }
+                            MenuButton { text: "Light"; checkable: true; checked: Theme.v == 4; clicked => { view-menu.close(); Theme.v = 4; } }
+                            MenuButton { text: "Night"; checkable: true; checked: Theme.v == 1; clicked => { view-menu.close(); Theme.v = 1; } }
+                            Rule {}
+                            MenuButton { text: "Hide menu"; shortcut: "Ctrl+M"; clicked => { view-menu.close(); root.menu-visible = false; } }
+                        }
+                    }
                 }
-                help-menu := PopupWindow { x: help-entry.x; y: 32px; width: 280px;
-                    Rectangle { background: Theme.raise; VerticalLayout { padding: 16px;
-                        Text { text: "StegoCode · development prototype\nHides encrypted text or a file in JPEG photos and recovers it.\nEach operation runs in a fresh isolated worker with strict memory protection."; color: Theme.soft; wrap: word-wrap; }
-                    } }
+                tools-menu := PopupWindow { x: view-entry.x + view-entry.width + 2px; y: 32px; width: 240px;
+                    Rectangle { background: Theme.raise; border-width: 1px; border-color: Theme.line; border-radius: 6px;
+                        VerticalLayout { padding: 6px; spacing: 2px;
+                            MenuButton { text: "Prepare memory…"; available: !root.busy; clicked => { tools-menu.close(); root.show-memory-preparation(); } }
+                            MenuButton { text: "Inspect selected photo…"; available: root.selected >= 0 && root.photo-count > 0; clicked => { tools-menu.close(); root.inspect-photo(); } }
+                            if root.tab == 0: MenuButton { text: "Capacity report…"; available: root.photo-count > 0; clicked => { tools-menu.close(); root.capacity-report(); } }
+                            MenuButton { text: "Full self-test…"; clicked => { tools-menu.close(); root.run-full-self-test(); } }
+                        }
+                    }
+                }
+                help-menu := PopupWindow { x: help-entry.x; y: 32px; width: 240px;
+                    Rectangle { background: Theme.raise; border-width: 1px; border-color: Theme.line; border-radius: 6px;
+                        VerticalLayout { padding: 6px; spacing: 2px;
+                            MenuButton { text: "Settings guide"; shortcut: "F1"; clicked => { help-menu.close(); Help.open-guide("guide"); } }
+                            MenuButton { text: "Keyboard shortcuts"; clicked => { help-menu.close(); root.show-shortcuts(); } }
+                        }
+                    }
                 }
             }
             workspace-scroll := ScrollView {
@@ -595,6 +618,31 @@ export component Main inherits Window {
                     Action { text: "Cancel"; width: 90px; clicked => { root.hide-leave-prompt(); root.leave-choice(0); } }
                     Action { text: root.busy ? "Stop and leave" : "Discard and leave"; width: 164px; clicked => { root.hide-leave-prompt(); root.leave-choice(1); } }
                     Action { text: root.tab == 0 ? "Save and leave" : root.recovery-action == 0 ? "Recover and leave" : "Save and leave"; width: 164px; primary: true; available: !root.busy; clicked => { root.hide-leave-prompt(); root.leave-choice(2); } }
+                }
+            }
+        }
+    }
+    keys-popup := PopupWindow { x: (root.width - 460px) / 2; y: Math.max(60px, (root.height - 460px) / 2); width: 460px;
+        Rectangle { background: Theme.panel; border-radius: 8px; border-width: 1px; border-color: Theme.edge;
+            VerticalLayout { padding: 20px; spacing: 8px;
+                HorizontalLayout { spacing: 12px; padding-bottom: 6px;
+                    Heading { text: "Keyboard shortcuts"; font-size: 18px; horizontal-stretch: 1; }
+                    Action { text: "Close"; width: 72px; clicked => { keys-popup.close(); } }
+                }
+                for row in [
+                    { keys: "Ctrl+O", what: "Add files" },
+                    { keys: root.hosted ? "Ctrl+F5" : "Ctrl+Q", what: root.hosted ? "Back to Medley" : "Exit StegoCode" },
+                    { keys: "Ctrl+1", what: "Simple view" },
+                    { keys: "Ctrl+2", what: "Advanced view" },
+                    { keys: "Ctrl+M", what: "Hide or show the menu" },
+                    { keys: "F1", what: "Open the settings guide" },
+                    { keys: "Ctrl+A", what: "Select all in a text or password field" },
+                    { keys: "Ctrl+V", what: "Paste into a text or password field" },
+                    { keys: "Esc", what: "Close the settings, self-test or memory dialog" },
+                    { keys: "Tab", what: "Move to the next control" },
+                ]: HorizontalLayout { spacing: 16px;
+                    Text { width: 96px; text: row.keys; color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+                    Text { text: row.what; color: Theme.soft; font-size: 13px; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
                 }
             }
         }

@@ -336,6 +336,7 @@ fn asynchronous_results_and_destination_keep_the_current_state()
     assert!(ui.get_toast().contains("did not confirm termination"));
 
     check_admission(&ui)?;
+    check_shortcuts(&ui);
     check_leaving(&ui);
     Ok(())
 }
@@ -724,4 +725,38 @@ fn check_full_self_test(ui: &Main) {
     assert!(ui.get_self_test_summary().contains("did not start"));
     assert!(refused.running.is_none() && !ui.get_busy());
     ui.invoke_hide_self_test();
+}
+
+/// The menus' keyboard shortcuts reach the window wherever the focus is.
+fn check_shortcuts(ui: &Main) {
+    use slint::platform::{Key, WindowEvent};
+    let control = |text: &str| {
+        let events = [
+            WindowEvent::KeyPressed {
+                text: Key::Control.into(),
+            },
+            WindowEvent::KeyPressed { text: text.into() },
+            WindowEvent::KeyReleased { text: text.into() },
+            WindowEvent::KeyReleased {
+                text: Key::Control.into(),
+            },
+        ];
+        for event in events {
+            ui.window().dispatch_event(event);
+        }
+    };
+    ui.set_depth(0);
+    control("2");
+    assert_eq!(ui.get_depth(), 1, "Ctrl+2 opens the advanced view");
+    control("1");
+    assert_eq!(ui.get_depth(), 0, "Ctrl+1 opens the simple view");
+    let shown = ui.get_menu_visible();
+    control("m");
+    assert_eq!(
+        ui.get_menu_visible(),
+        !shown,
+        "Ctrl+M hides or shows the menu"
+    );
+    control("m");
+    assert_eq!(ui.get_menu_visible(), shown);
 }

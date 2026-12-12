@@ -15,6 +15,8 @@ pub(super) struct Topic {
 
 /// The guide, where a release or this repository keeps it.
 const GUIDE: &str = "docs/SETTINGS.md";
+/// The key the Help menu and F1 use for the guide as a whole.
+const GUIDE_TOP: &str = "guide";
 
 fn range(key: &str) -> String {
     Tuning::KEYS
@@ -217,10 +219,16 @@ fn guide_path() -> Option<PathBuf> {
     places.into_iter().find(|path| path.is_file())
 }
 
-/// Opens the guide at a topic's heading with the desktop's own viewer.
+/// Opens the guide at a topic's heading with the desktop's own viewer; the key `guide` opens
+/// it at the top.
 fn open_guide(ui: &Main, key: &str) {
-    let Some(topic) = topics().into_iter().find(|topic| topic.key == key) else {
-        return;
+    let heading = if key == GUIDE_TOP {
+        None
+    } else {
+        let Some(topic) = topics().into_iter().find(|topic| topic.key == key) else {
+            return;
+        };
+        Some(anchor(topic.heading))
     };
     let Some(path) = guide_path() else {
         ui.set_toast(
@@ -228,16 +236,21 @@ fn open_guide(ui: &Main, key: &str) {
         );
         return;
     };
-    let mut target = std::ffi::OsString::from("file://");
-    target.push(path.as_os_str());
-    let plain = target.clone();
-    target.push(format!("#{}", anchor(topic.heading)));
+    let mut plain = std::ffi::OsString::from("file://");
+    plain.push(path.as_os_str());
+    let mut attempts = Vec::new();
+    if let Some(heading) = heading {
+        let mut target = plain.clone();
+        target.push(format!("#{heading}"));
+        attempts.push(target);
+    }
+    attempts.push(plain);
     let weak = ui.as_weak();
     let spawned = std::thread::Builder::new()
         .name("stegocode-guide".into())
         .spawn(move || {
             // A viewer that cannot take the heading still opens the file.
-            let opened = [target, plain].into_iter().any(|argument| {
+            let opened = attempts.into_iter().any(|argument| {
                 std::process::Command::new("/usr/bin/xdg-open")
                     .arg(argument)
                     .stdin(std::process::Stdio::null())
