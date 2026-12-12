@@ -201,3 +201,49 @@ fn a_successful_save_does_not_discard_an_excluded_text_draft()
     assert!(entry::unsaved(&ui, &state));
     Ok(())
 }
+
+#[test]
+fn closing_the_hosted_window_goes_back_to_the_viewer() -> Result<(), Box<dyn std::error::Error>> {
+    slint::platform::set_platform(Box::new(Windows))?;
+    let viewer = Viewer::new()?;
+    viewer.show()?;
+    let mut desktop = Desktop {
+        protection: Err("Test admission refused".into()),
+        paths: Vec::new(),
+        prepared: false,
+    };
+    let appearance = Appearance {
+        theme: 3,
+        advanced: false,
+        menu_visible: true,
+    };
+    let resumed = Rc::new(RefCell::new(0));
+    let count = resumed.clone();
+    let weak = viewer.as_weak();
+    let screen = desktop.open(viewer.window(), appearance, move |_| {
+        *count.borrow_mut() += 1;
+        weak.upgrade().map_or(Ok(()), |viewer| viewer.show())
+    })?;
+    // The window manager's close, Alt+F4 and the header's × all send this request.
+    screen
+        .ui
+        .window()
+        .dispatch_event(WindowEvent::CloseRequested);
+    assert_eq!(*resumed.borrow(), 1, "closing goes back to the viewer");
+    assert!(viewer.window().is_visible());
+    assert!(!screen.ui.window().is_visible());
+    drop(screen);
+    // A viewer that cannot reopen leaves this window up, with a session and the reason.
+    let screen = desktop.open(viewer.window(), appearance, |_| {
+        Err(slint::PlatformError::Other("Test viewer refused".into()))
+    })?;
+    screen
+        .ui
+        .window()
+        .dispatch_event(WindowEvent::CloseRequested);
+    assert!(screen.ui.window().is_visible());
+    assert!(screen.ui.get_toast().contains("Cannot reopen the viewer"));
+    drop(screen);
+    viewer.hide()?;
+    Ok(())
+}

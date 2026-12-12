@@ -139,7 +139,8 @@ pub(super) fn clear(ui: &Main, state: &mut State) {
     show_protection(ui, state);
 }
 
-/// Where leaving goes: a fresh session after admission, or closing the window.
+/// Where leaving goes: a fresh session after admission (inside a host, back to the host), or
+/// closing the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Target {
     Session,
@@ -189,7 +190,16 @@ pub(super) fn request_leave(ui: &Main, state: &mut State, target: Target) {
 fn finish(ui: &Main, state: &mut State, target: Target) {
     clear(ui, state);
     match target {
-        Target::Session if ui.get_hosted() => ui.invoke_resume_viewer(),
+        Target::Session if ui.get_hosted() => {
+            ui.invoke_resume_viewer();
+            // A viewer that could not reopen leaves this window up: it gets a fresh session,
+            // and the reason stays on screen.
+            if ui.window().is_visible() {
+                let reason = ui.get_toast();
+                open(ui, state);
+                ui.set_toast(reason);
+            }
+        }
         Target::Session => open(ui, state),
         Target::Application => {
             if let Err(error) = ui.hide() {

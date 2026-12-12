@@ -145,7 +145,13 @@ pub(super) fn wire_jobs(
     let changed = Rc::clone(state);
     ui.window().on_close_requested(move || {
         if let Some(ui) = weak.upgrade() {
-            entry::request_leave(&ui, &mut changed.borrow_mut(), entry::Target::Application);
+            // Inside a host, closing this window goes back to the host, never ends it.
+            let target = if ui.get_hosted() {
+                entry::Target::Session
+            } else {
+                entry::Target::Application
+            };
+            entry::request_leave(&ui, &mut changed.borrow_mut(), target);
             slint::CloseRequestResponse::KeepWindowShown
         } else {
             slint::CloseRequestResponse::HideWindow
