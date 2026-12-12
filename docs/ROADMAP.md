@@ -14,7 +14,8 @@ The look approved on 2026-12-12 in the Figma design file.
 - [x] Settings guide document: each setting, its range, default, effect and recommendation; UERD
       marked as outdated and not recommended.
 - [x] Payload rate as a number, 0.001–1.000 in steps of 0.001, default 0.050.
-- [x] Every `Tuning` key in Advanced with its own reset; "Reset all to defaults" in the settings.
+- [x] Every `Tuning` key in Advanced, with one "Reset tuning to defaults" for all of them; "Reset all
+      to defaults" in the settings.
 - [x] Automatic worker threads from cores and free memory, with a manual value in Advanced.
 - [x] Copy and paste of the profile line.
 - [x] Full self-test in the Tools menu, with a result list and a copyable report.

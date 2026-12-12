@@ -65,8 +65,8 @@ ui/
   detail. Helper text under fields is not used.
 - Payload rate is a number from 0.001 to 1.000 in steps of 0.001, default 0.050.
 - Cost tuning shows every `Tuning` key (`sigma` for J-UNIWARD, `mul0`, `mul12`, `mul21`, `comp`,
-  `loop`) with its own reset; "Reset all to defaults" brings every writing setting and both
-  work-factor pairs back to what a fresh start shows.
+  `loop`); one "Reset tuning to defaults" resets them all. "Reset all to defaults" brings every
+  writing setting and both work-factor pairs back to what a fresh start shows.
 - Worker threads default to automatic, chosen from processor cores and free memory; a manual value
   stays available in Advanced. Written files do not depend on it.
 - The profile line can be copied and pasted to reproduce every writing setting at once.
@@ -99,6 +99,21 @@ Core worker lifecycle:
 4. End and replace the worker after every operation, including failure and cancellation. Also
    replace it on session close, hang, protocol error or unconfirmed cleanup.
 5. Retain private state in the protected window between operations, never in the reusable worker.
+
+### Hosted mode
+
+Inside a host such as Medley, the window is a view in the host's own process. Its protection then
+rests on the host as well:
+
+- The host installs SPC's zeroing allocator as its global allocator and calls `Desktop::start`
+  before it starts any thread, toolkit or file reader. The library cannot check either: SPC 0.4.1
+  has no way to confirm the global allocator.
+- The protected window process also runs the host's own code, its image decoders and editor
+  included, in one address space. A flaw there reaches the secret fields as a flaw in StegoCode
+  would.
+- The Core worker is still a fresh process for each operation, started from the host's executable.
+- Closing the window, by its × or through the window manager, goes back to the host after the
+  unsaved-work question. It never ends the host.
 
 ### Linux locked-memory admission
 
@@ -187,7 +202,7 @@ Current prototype: Linux, Slint 1.19.1, SPC 0.4.1. Windows and macOS secret-entr
 | Fields           | Passwords are masked by default; explicit reveal and clipboard commands are available. Backing buffers use SPC; OS clipboard copies are outside its guarantees. Displayed secret text is an ordinary string.                                  |
 | Work factors     | Independent PIM 0–1023 and memory levels 0–29 for each password.                                                                                                                                                                              |
 | Window           | Frameless Slint window with its own header and menus with keyboard shortcuts; three themes; Simple and Advanced. A settings dialog with help markers and the settings guide; About with the Slint credit. The same window runs inside Medley. |
-| Process model    | The window reads and decodes carrier thumbnails; the launcher, file broker and media worker are absent. A fresh Core worker serves each operation.                                                                                            |
+| Process model    | The window reads and decodes carrier thumbnails; the launcher, file broker and media worker are absent. A fresh Core worker serves each operation. Inside Medley the window shares Medley's process (Hosted mode).                            |
 | Session          | Opens at startup after admission; Close session clears and checks again. Inactivity and lock handling are not implemented.                                                                                                                    |
 
 ## Open decisions

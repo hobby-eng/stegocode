@@ -74,6 +74,9 @@ below it. Core cannot extend the inner secret in **Nested** or **Separate** sets
 
 The standalone program and Medley both use the [desktop library](src/lib.rs). Changes to this
 library, including its Slint views, reach both programs when you rebuild them.
+Inside Medley the window runs in Medley's own process, so Medley must install SPC's zeroing
+allocator and call `Desktop::start` before any thread starts, and its own code shares the protected
+process. [Hosted mode](docs/ARCHITECTURE.md#hosted-mode) lists what the host must do.
 
 ## Settings and help
 
