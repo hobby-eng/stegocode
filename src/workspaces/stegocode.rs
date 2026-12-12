@@ -995,7 +995,22 @@ fn finish_self_test(
         .as_ref()
         .err()
         .is_none_or(|error| error != crate::jobs::WORKER_END_ERROR);
-    self_test::finish(ui, state, started, result.map(|done| done.report));
+    match self_test::finish(ui, state, started, result.map(|done| done.report)) {
+        Some(true) => state.self_test = "full test passed".into(),
+        Some(false) => {
+            // As after a failed startup self-test: no secret field and no job for this run.
+            state.self_test = "full test failed".into();
+            state.worker_ready = false;
+            state.requests = None;
+            entry::clear(ui, state);
+            state.protection = Some(
+                "The full self-test failed. Writing and reading stay closed for this run; the self-test report lists the failed checks."
+                    .into(),
+            );
+            show_protection(ui, state);
+        }
+        None => {}
+    }
     if !entry::after_operation(ui, state, false, terminated) {
         refresh(ui, state, false);
     }

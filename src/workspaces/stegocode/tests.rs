@@ -696,7 +696,7 @@ fn check_profile(ui: &Main, clipboard: &Rc<RefCell<String>>) -> Result<(), Strin
 /// cannot start says why.
 fn check_full_self_test(ui: &Main) {
     use slint::Model;
-    for (result, rows, summary) in [
+    for (result, rows, summary, outcome) in [
         (
             Ok(tasks::Completion {
                 report: "Pass · SHA-256: FIPS 180-2 B.1\nPass · A whole job\n".into(),
@@ -704,22 +704,29 @@ fn check_full_self_test(ui: &Main) {
             }),
             2,
             "2 of 2 checks passed",
+            "full test passed",
         ),
         (
             Err("Pass · SHA-256: FIPS 180-2 B.1\nFail · Argon2id: RFC 9106 5.3\n".into()),
             2,
             "1 of 2 checks passed",
+            "full test failed",
         ),
         (
             Err(crate::jobs::WORKER_END_ERROR.into()),
             0,
             "The self-test did not complete",
+            "passed",
         ),
     ] {
+        let (events, _) = mpsc::channel();
         let mut testing = State {
             running: Some(Running::SelfTest(std::time::Instant::now())),
             photos: vec![photo(1)],
             fit_generation: 4,
+            worker_ready: true,
+            requests: Some(events),
+            self_test: "passed".into(),
             ..Default::default()
         };
         ui.set_busy(true);
@@ -729,7 +736,12 @@ fn check_full_self_test(ui: &Main) {
         assert_eq!(ui.get_self_test_rows().row_count(), rows);
         assert!(ui.get_self_test_summary().starts_with(summary));
         assert!(testing.running.is_none() && testing.saved_generation.is_none());
-        assert_eq!(testing.photos.len(), 1);
+        assert_eq!(testing.self_test, outcome);
+        // A failed check closes writing and reading for the run, as a failed startup test does.
+        let failed = outcome == "full test failed";
+        assert_eq!(testing.protection.is_some(), failed);
+        assert_eq!(testing.worker_ready, !failed);
+        assert_eq!(testing.photos.len(), usize::from(!failed));
     }
     let mut refused = State::default();
     self_test::start(ui, &mut refused);

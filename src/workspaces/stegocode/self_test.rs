@@ -93,13 +93,14 @@ pub(super) fn start(ui: &Main, state: &mut State) {
     }
 }
 
-/// Shows the result: each check, or why no check ran.
+/// Shows the result: each check, or why no check ran. Whether every check passed; none when no
+/// check ran.
 pub(super) fn finish(
     ui: &Main,
     state: &mut State,
     started: Instant,
     result: Result<String, String>,
-) {
+) -> Option<bool> {
     let seconds = started.elapsed().as_secs();
     let text = match &result {
         Ok(report) | Err(report) => report.as_str(),
@@ -131,6 +132,7 @@ pub(super) fn finish(
         .into(),
     );
     state.self_test_report = report_text(&found, &summary);
+    (!found.is_empty()).then(|| found.iter().all(|(passed, _)| *passed))
 }
 
 pub(super) fn wire(ui: &Main, state: &Rc<RefCell<State>>) {
