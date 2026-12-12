@@ -7,6 +7,7 @@ mod clipboard;
 mod desktop;
 mod entry;
 mod fields;
+mod help;
 mod imports;
 #[cfg(test)]
 mod layout_check;
@@ -41,8 +42,8 @@ use photos::{Answer, Facts};
 
 slint::slint! {
     #[edition = "1.19"]
-    import { Main, PhotoRow, Cell, NoticeRow, SettingsCheck, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition } from "../../ui/app.slint";
-    export { Main, PhotoRow, Cell, NoticeRow, SettingsCheck, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition }
+    import { Main, PhotoRow, Cell, NoticeRow, SettingsCheck, Help, HelpEntry, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition } from "../../ui/app.slint";
+    export { Main, PhotoRow, Cell, NoticeRow, SettingsCheck, Help, HelpEntry, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition }
 }
 
 /// File choices: photos to add, a new output.
@@ -153,6 +154,7 @@ pub fn run(
     wire_jobs(&ui, &state, &events);
     wire_settings(&ui, &state);
     settings::wire(&ui, &state);
+    help::wire(&ui);
     presentation::wire(&ui, &state);
     passwords::wire(&ui, &state);
     let _desktop_timer = desktop::wire(&ui, &state);

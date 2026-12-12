@@ -12,7 +12,8 @@ import { CarrierList, PhotoRow } from "common/carrier-list.slint";
 import { SecretText } from "common/secret-text.slint";
 import { WorkFactors } from "common/work-factors.slint";
 import { SettingsDialog, SettingsCheck } from "common/settings-dialog.slint";
-export { Cell, NoticeRow, Theme, PhotoRow, SettingsCheck }
+import { Help, HelpEntry, HelpLabel, HelpMarker } from "common/help.slint";
+export { Cell, NoticeRow, Theme, PhotoRow, SettingsCheck, Help, HelpEntry }
 export component Main inherits Window {
     init => { Theme.v = 3; Palette.color-scheme = ColorScheme.dark; }
     title: "StegoCode";
@@ -369,17 +370,23 @@ export component Main inherits Window {
                                 }
                                 HorizontalLayout { height: 48px; spacing: 12px;
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
-                                        Caption { text: "Record"; height: 16px; font-size: 11px; }
+                                        HelpLabel { text: "Record"; topic: "record-mode"; height: 16px; font-size: 11px; }
                                         Picker { min-width: 0px; options: root.mode-options; current <=> root.mode-i; changed => { root.settings-changed(); } }
                                     }
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
-                                        Caption { text: "Distribution"; height: 16px; font-size: 11px; }
+                                        HelpLabel { text: "Distribution"; topic: "distribution"; height: 16px; font-size: 11px; }
                                         Picker { min-width: 0px; options: root.photo-count >= 2 && root.photo-count <= 16 ? ["All photos", "Any k of n"] : [root.photo-count == 1 ? "Single photo" : "All photos"]; current <=> root.spread-pick;
                                             changed => { root.spread = self.current == 1 ? 0 : 1; if root.spread == 0 { root.threshold = Math.max(2, Math.min(root.threshold, root.photo-count)); } root.settings-changed(); }
                                         }
                                     }
                                     if root.depth == 1: VerticalLayout { width: settings-panel.field-width; spacing: 4px;
-                                        Caption { text: root.model-i == 0 ? "Cost model / σ exponent E" : "Cost model"; height: 16px; font-size: 11px; }
+                                        HorizontalLayout { height: 16px; spacing: 6px;
+                                            Caption { text: "Cost model"; font-size: 11px; horizontal-stretch: 0; }
+                                            VerticalLayout { alignment: center; HelpMarker { topic: "cost-model"; } }
+                                            if root.model-i == 0: Caption { text: "/ σ exponent E"; font-size: 11px; horizontal-stretch: 0; }
+                                            if root.model-i == 0: VerticalLayout { alignment: center; HelpMarker { topic: "sigma"; } }
+                                            Rectangle { horizontal-stretch: 1; }
+                                        }
                                         HorizontalLayout { spacing: 6px;
                                             Picker { min-width: 0px; options: root.model-options; current <=> root.model-i; changed => { root.settings-changed(); } }
                                             if root.model-i == 0: SpinBox { width: 88px; height: 28px; minimum: -12; maximum: -2; value <=> root.sigma-exponent; edited => { root.settings-changed(); } }
@@ -389,15 +396,15 @@ export component Main inherits Window {
                                 }
                                 if root.depth == 1: HorizontalLayout { height: 48px; spacing: 12px;
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
-                                        Caption { text: "Site rule"; height: 16px; font-size: 11px; }
+                                        HelpLabel { text: "Site rule"; topic: "site-rule"; height: 16px; font-size: 11px; }
                                         Picker { min-width: 0px; options: root.rule-options; current <=> root.rule-i; changed => { root.settings-changed(); } }
                                     }
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
-                                        Caption { text: "Payload rate α"; height: 16px; font-size: 11px; }
+                                        HelpLabel { text: "Payload rate α"; topic: "payload-rate"; height: 16px; font-size: 11px; }
                                         NumberField { label: "Payload rate"; text <=> root.rate-text; invalid: root.invalid.rate; edited(t) => { root.setting-edited("rate", t); } }
                                     }
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
-                                        Caption { text: "JPEG length policy"; height: 16px; font-size: 11px; }
+                                        HelpLabel { text: "JPEG length policy"; topic: "length-policy"; height: 16px; font-size: 11px; }
                                         Picker { min-width: 0px; options: root.length-options; current <=> root.length-i; changed => { root.settings-changed(); } }
                                     }
                                 }

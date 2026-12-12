@@ -9,9 +9,9 @@ protected input buffers, carrier previews and the hide and recover actions.
 
 The look approved on 2026-12-12 in the Figma design file.
 
-- [ ] Help markers with a short explanation and a link to a settings guide for every unclear
+- [x] Help markers with a short explanation and a link to a settings guide for every unclear
       setting; remove the helper text under fields.
-- [ ] Settings guide document: each setting, its range, default, effect and recommendation; UERD
+- [x] Settings guide document: each setting, its range, default, effect and recommendation; UERD
       marked as outdated and not recommended.
 - [x] Payload rate as a number, 0.001–1.000 in steps of 0.001, default 0.050.
 - [x] Every `Tuning` key in Advanced with its own reset; "Reset all to defaults" in the settings.

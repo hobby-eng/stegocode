@@ -66,7 +66,7 @@ pub(crate) fn check(ui: &Main, output: Option<&Path>) -> Result<()> {
         0,
         "Secret password must activate its card"
     );
-    click(ui, 710., 798.);
+    click(ui, 710., 766.);
     assert_eq!(
         ui.get_active_record(),
         1,
@@ -85,10 +85,10 @@ pub(crate) fn check(ui: &Main, output: Option<&Path>) -> Result<()> {
     assert_eq!(ui.get_kind(), 1);
     assert_eq!(ui.get_decoy_kind(), 0);
     click(ui, 710., 212.);
-    click(ui, 950., 626.);
+    click(ui, 950., 594.);
     assert_eq!(ui.get_kind(), 0);
     assert_eq!(ui.get_decoy_kind(), 1);
-    click(ui, 710., 626.);
+    click(ui, 710., 594.);
     for key in [
         slint::platform::Key::RightArrow,
         slint::platform::Key::Return,
@@ -103,7 +103,7 @@ pub(crate) fn check(ui: &Main, output: Option<&Path>) -> Result<()> {
             "Enter must preserve the arrow-selected tab"
         );
     }
-    click(ui, 710., 626.);
+    click(ui, 710., 594.);
     assert_eq!(ui.get_message_text(), message);
     assert_eq!(ui.get_decoy_text(), decoy);
     snapshot(ui, output, "record-tabs.png")?;

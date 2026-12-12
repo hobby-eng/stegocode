@@ -9,8 +9,8 @@ use slint::{
 use std::{path::Path, rc::Rc};
 slint::slint! {
     #[edition = "1.19"]
-    import { Main, PhotoRow, Cell, NoticeRow, Theme } from "../ui/app.slint";
-    export { Main, PhotoRow, Cell, NoticeRow, Theme }
+    import { Main, PhotoRow, Cell, NoticeRow, Help, HelpEntry, Theme } from "../ui/app.slint";
+    export { Main, PhotoRow, Cell, NoticeRow, Help, HelpEntry, Theme }
 }
 #[path = "../src/workspaces/stegocode/layout_check.rs"]
 mod layout_check;
@@ -239,6 +239,15 @@ fn popups(ui: &Main, output: &Path) -> Result<()> {
     ui.set_profile_text("decoy/grow1/juniward".into());
     ui.invoke_show_settings_popup();
     save(ui, output, "settings-dialog.png")?;
+    // The payload rate's help marker in the dialog, opened by a real click.
+    ui.global::<Help>().on_entry(|_| HelpEntry {
+        title: "Payload rate α".into(),
+        body: "Secret bits per non-zero JPEG coefficient. More gives more room but makes the photo easier to detect. Default 0.050; up to 0.05 is recommended, above 0.1 is riskier, above 0.2 is not recommended. Range 0.001–1.000.".into(),
+        link: "Settings guide: payload rate".into(),
+    });
+    click(ui, 268., 297.);
+    save(ui, output, "help-popover.png")?;
+    click(ui, 700., 380.);
     ui.invoke_hide_settings_popup();
     ui.invoke_hide_leave_prompt();
     ui.invoke_close_generator();

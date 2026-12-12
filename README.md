@@ -13,7 +13,8 @@ password, and one secret can be spread over several photos, recoverable from all
 any **k of n**. JPEG is the carrier format today; other formats are planned. The same StegoCode
 screen is also built into the [Medley](https://github.com/hobby-eng/medley) photo viewer.
 
-[Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Run on Linux](#run-on-linux)
+[Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Settings guide](docs/SETTINGS.md) ·
+[Run on Linux](#run-on-linux)
 
 | Feature                                        | What it does                                                                                |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------- |

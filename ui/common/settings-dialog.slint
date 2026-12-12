@@ -2,8 +2,9 @@
 // puts back what was in force when the dialog opened.
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Action, Caption, Heading } from "controls.slint";
+import { Action, Heading } from "controls.slint";
 import { Picker, NumberField, ValueBox } from "widgets.slint";
+import { HelpLabel } from "help.slint";
 
 // Which typed values the host refused; a refused value is marked and not used.
 export struct SettingsCheck {
@@ -18,11 +19,12 @@ export struct SettingsCheck {
     decoy-pim: bool,
 }
 
-// A labelled field: its label, the control below.
+// A labelled field: its label with a help marker, the control below.
 export component Field inherits VerticalLayout {
     in property <string> label;
+    in property <string> topic;
     spacing: 6px;
-    Caption { text: root.label; height: 18px; }
+    HelpLabel { text: root.label; topic: root.topic; }
     @children
 }
 
@@ -99,50 +101,50 @@ export component SettingsDialog inherits Rectangle {
                 body := VerticalLayout { padding-left: 20px; padding-right: 20px; padding-bottom: 8px; spacing: 10px; alignment: start;
                     Section { text: "Record and distribution"; height: 22px; }
                     HorizontalLayout { spacing: 16px;
-                        Field { width: root.column; label: "Record mode";
+                        Field { width: root.column; label: "Record mode"; topic: "record-mode";
                             Picker { min-width: 0px; height: Theme.field-height; options: root.mode-options; current <=> root.mode-i; changed => { root.changed(); } }
                         }
-                        Field { width: root.column; label: "Distribution";
+                        Field { width: root.column; label: "Distribution"; topic: "distribution";
                             Picker { min-width: 0px; height: Theme.field-height; options: root.distribution-options; current <=> root.distribution-i; changed => { root.distribution-picked(self.current); } }
                         }
                     }
                     if root.depth == 1: VerticalLayout { spacing: 10px;
                         Section { text: "Embedding method"; }
                         HorizontalLayout { spacing: 16px;
-                            Field { width: root.column; label: "Cost model";
+                            Field { width: root.column; label: "Cost model"; topic: "cost-model";
                                 Picker { min-width: 0px; height: Theme.field-height; options: root.model-options; current <=> root.model-i; changed => { root.changed(); } }
                             }
-                            Field { width: root.column; label: "Site rule";
+                            Field { width: root.column; label: "Site rule"; topic: "site-rule";
                                 Picker { min-width: 0px; height: Theme.field-height; options: root.rule-options; current <=> root.rule-i; changed => { root.changed(); } }
                             }
                         }
                         HorizontalLayout { spacing: 16px;
-                            Field { width: root.column; label: "Payload rate α";
+                            Field { width: root.column; label: "Payload rate α"; topic: "payload-rate";
                                 NumberField { height: Theme.field-height; label: "Payload rate"; text <=> root.rate-text; invalid: root.invalid.rate; edited(t) => { root.edited("rate", t); } }
                             }
-                            Field { width: root.column; label: "J-UNIWARD σ exponent E";
+                            Field { width: root.column; label: "J-UNIWARD σ exponent E"; topic: "sigma";
                                 NumberField { height: Theme.field-height; label: "J-UNIWARD sigma exponent"; text <=> root.sigma-text; available: root.model-i == 0; invalid: root.invalid.sigma; edited(t) => { root.edited("sigma", t); } }
                             }
                         }
                         Section { text: "Cost tuning"; }
                         HorizontalLayout { spacing: 16px;
-                            Field { width: root.column; label: "Zero transitions · mul0";
+                            Field { width: root.column; label: "Zero transitions · mul0"; topic: "mul0";
                                 NumberField { height: Theme.field-height; label: "mul0"; text <=> root.mul0-text; invalid: root.invalid.mul0; edited(t) => { root.edited("mul0", t); } }
                             }
-                            Field { width: root.column; label: "Magnitude 1 → 2 · mul12";
+                            Field { width: root.column; label: "Magnitude 1 → 2 · mul12"; topic: "mul12";
                                 NumberField { height: Theme.field-height; label: "mul12"; text <=> root.mul12-text; invalid: root.invalid.mul12; edited(t) => { root.edited("mul12", t); } }
                             }
                         }
                         HorizontalLayout { spacing: 16px;
-                            Field { width: root.column; label: "Magnitude 2 → 1 · mul21";
+                            Field { width: root.column; label: "Magnitude 2 → 1 · mul21"; topic: "mul21";
                                 NumberField { height: Theme.field-height; label: "mul21"; text <=> root.mul21-text; invalid: root.invalid.mul21; edited(t) => { root.edited("mul21", t); } }
                             }
-                            Field { width: root.column; label: "Block penalty · comp";
+                            Field { width: root.column; label: "Block penalty · comp"; topic: "comp";
                                 NumberField { height: Theme.field-height; label: "comp"; text <=> root.comp-text; invalid: root.invalid.comp; edited(t) => { root.edited("comp", t); } }
                             }
                         }
                         HorizontalLayout { spacing: 16px;
-                            Field { width: root.column; label: "Balancing rounds · loop";
+                            Field { width: root.column; label: "Balancing rounds · loop"; topic: "loop";
                                 NumberField { height: Theme.field-height; label: "loop"; text <=> root.loop-text; invalid: root.invalid.rounds; edited(t) => { root.edited("loop", t); } }
                             }
                             Field { width: root.column; label: "Defaults";
@@ -151,36 +153,36 @@ export component SettingsDialog inherits Rectangle {
                         }
                         Section { text: "Container and execution"; }
                         HorizontalLayout { spacing: 16px;
-                            Field { width: root.column; label: "JPEG length policy";
+                            Field { width: root.column; label: "JPEG length policy"; topic: "length-policy";
                                 Picker { min-width: 0px; height: Theme.field-height; options: root.length-options; current <=> root.length-i; changed => { root.changed(); } }
                             }
-                            Field { width: root.column; label: "Worker threads";
+                            Field { width: root.column; label: "Worker threads"; topic: "worker-threads";
                                 Picker { min-width: 0px; height: Theme.field-height; options: root.thread-options; current <=> root.threads-i; changed => { root.changed(); } }
                             }
                         }
-                        Field { label: "Cipher";
+                        Field { label: "Cipher"; topic: "cipher";
                             ValueBox { height: Theme.field-height; text: "XChaCha20-Poly1305"; }
                         }
                     }
                     Section { text: "Password work factors"; }
                     HorizontalLayout { spacing: 16px;
-                        Field { width: root.column; label: "Secret PIM";
+                        Field { width: root.column; label: "Secret PIM"; topic: "pim";
                             NumberField { height: Theme.field-height; label: "Secret PIM"; text <=> root.pim-text; invalid: root.invalid.pim; edited(t) => { root.edited("pim", t); } }
                         }
-                        Field { width: root.column; label: "Secret memory level";
+                        Field { width: root.column; label: "Secret memory level"; topic: "memory-level";
                             Picker { min-width: 0px; height: Theme.field-height; options: root.memory-options; current <=> root.level; changed => { root.changed(); } }
                         }
                     }
                     HorizontalLayout { spacing: 16px;
-                        Field { width: root.column; label: "Decoy PIM";
+                        Field { width: root.column; label: "Decoy PIM"; topic: "pim";
                             NumberField { height: Theme.field-height; label: "Decoy PIM"; text <=> root.decoy-pim-text; invalid: root.invalid.decoy-pim; edited(t) => { root.edited("decoy-pim", t); } }
                         }
-                        Field { width: root.column; label: "Decoy memory level";
+                        Field { width: root.column; label: "Decoy memory level"; topic: "memory-level";
                             Picker { min-width: 0px; height: Theme.field-height; options: root.memory-options; current <=> root.decoy-level; changed => { root.changed(); } }
                         }
                     }
                     Section { text: "Profile"; }
-                    Field { label: "Profile text";
+                    Field { label: "Profile text"; topic: "profile";
                         HorizontalLayout { spacing: 8px;
                             ValueBox { height: Theme.field-height; horizontal-stretch: 1; text: root.profile-text; }
                             Action { width: 68px; height: Theme.field-height; text: "Copy"; clicked => { root.copy-profile(); } }

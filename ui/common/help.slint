@@ -1,0 +1,54 @@
+// Help markers: a round "?" beside a setting opens a short explanation and a link to the
+// settings guide. The host supplies the words and opens the guide.
+import { Theme } from "theme.slint";
+import { Caption } from "controls.slint";
+
+export struct HelpEntry { title: string, body: string, link: string }
+
+export global Help {
+    pure callback entry(string) -> HelpEntry;
+    callback open-guide(string);
+}
+
+export component HelpMarker inherits Rectangle {
+    in property <string> topic;
+    width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: area.has-hover ? Theme.accent : Theme.edge;
+    background: area.pressed ? Theme.button-down : area.has-hover ? Theme.hover : transparent;
+    accessible-role: button;
+    accessible-label: "Help: " + Help.entry(root.topic).title;
+    Text { text: "?"; color: area.has-hover ? Theme.accent : Theme.soft; font-size: 10px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+    area := TouchArea { mouse-cursor: pointer; clicked => { popover.show(); } }
+    popover := PopupWindow {
+        x: -8px;
+        y: root.height + 6px;
+        width: 280px;
+        Rectangle {
+            background: Theme.raise; border-radius: 8px; border-width: 1px; border-color: Theme.edge;
+            VerticalLayout { padding: 12px; spacing: 6px;
+                Text { text: Help.entry(root.topic).title; color: Theme.text; font-size: 13px; font-weight: 600; wrap: word-wrap; }
+                Text { text: Help.entry(root.topic).body; color: Theme.soft; font-size: 12px; wrap: word-wrap; }
+                Text {
+                    text: Help.entry(root.topic).link + " →"; color: Theme.accent; font-size: 12px; wrap: word-wrap;
+                    accessible-role: button;
+                    TouchArea { mouse-cursor: pointer; clicked => { Help.open-guide(root.topic); popover.close(); } }
+                }
+            }
+        }
+    }
+}
+
+// A field's label with its help marker; no marker when the topic is empty.
+export component HelpLabel inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> topic;
+    in property <length> font-size: 12px;
+    spacing: 6px;
+    height: 18px;
+    Caption { text: root.text; font-size: root.font-size; horizontal-stretch: 0; }
+    if root.topic != "": VerticalLayout { alignment: center; HelpMarker { topic: root.topic; } }
+    Rectangle { horizontal-stretch: 1; }
+}
