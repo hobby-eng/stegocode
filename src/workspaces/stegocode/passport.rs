@@ -7,6 +7,14 @@ use super::photos::{Answer, Facts, needs_attention};
 use super::{Cell, NoticeRow};
 use crate::jobs::{notice_text, notice_title};
 
+/// The fixed parameters every record of this core version uses.
+const FIXED: stego_core::Parameters = stego_core::parameters();
+
+/// The key stretch's name and version, without the core's note on where its work comes from.
+fn kdf_name() -> &'static str {
+    FIXED.kdf.split(';').next().unwrap_or(FIXED.kdf)
+}
+
 fn cell(label: &str, value: impl Into<String>, note: impl Into<String>) -> Cell {
     Cell {
         label: label.into(),
@@ -79,7 +87,10 @@ pub fn method(settings: &Settings, paired: bool) -> (Vec<Cell>, String) {
         ),
         cell(
             "Trellis",
-            format!("h = {}", stego_core::algorithm::stc::HEIGHT),
+            format!(
+                "h = {} · {}-bit segments",
+                FIXED.stc_height, FIXED.stc_segment_bits
+            ),
             "Syndrome-trellis code: the fewest, cheapest changes.",
         ),
         cell(
@@ -132,9 +143,11 @@ pub fn keys(
         |_| "—".to_owned(),
         |work| {
             format!(
-                "Argon2id · {} · {} passes",
+                "{} · {} · {} passes · {} lanes",
+                kdf_name(),
                 super::presentation::memory_label(work.memory_kib()),
-                work.passes()
+                work.passes(),
+                FIXED.kdf_lanes
             )
         },
     );
@@ -170,11 +183,7 @@ pub fn keys(
             "HKDF-SHA-256 per layer",
             "A key of its own for each record; the site order comes from it.",
         ),
-        cell(
-            "Cipher",
-            "XChaCha20-Poly1305",
-            "Fixed by the record format.",
-        ),
+        cell("Cipher", FIXED.cipher, "Fixed by the record format."),
         cell(
             "Check",
             "Read back · SHA-256",
@@ -300,6 +309,49 @@ pub fn attention(answer: Option<&Answer>) -> Vec<NoticeRow> {
 mod tests {
     use super::*;
     use stego_core::{Notice, RawReason};
+
+    #[test]
+    fn the_key_cells_name_the_cores_own_parameters() {
+        let cells = keys(
+            &Settings::default(),
+            (0, 0),
+            (0, 0),
+            "passed",
+            "on",
+            false,
+            false,
+        );
+        let value = |label: &str| {
+            cells
+                .iter()
+                .find(|cell| cell.label == label)
+                .map(|cell| cell.value.to_string())
+                .unwrap_or_default()
+        };
+        assert!(
+            value("Key stretch").starts_with("Argon2id v1.3 · "),
+            "{}",
+            value("Key stretch")
+        );
+        assert!(value("Key stretch").ends_with(&format!("· {} lanes", stego_core::KDF_LANES)));
+        assert_eq!(value("Cipher"), stego_core::parameters().cipher);
+        let (method, _) = method(&Settings::default(), false);
+        let trellis = method
+            .iter()
+            .find(|cell| cell.label == "Trellis")
+            .map(|cell| cell.value.to_string());
+        assert_eq!(
+            trellis.as_deref(),
+            Some(
+                format!(
+                    "h = {} · {}-bit segments",
+                    stego_core::algorithm::stc::HEIGHT,
+                    stego_core::algorithm::stc::SEGMENT_BITS
+                )
+                .as_str()
+            )
+        );
+    }
 
     #[test]
     fn the_raw_notice_shows_in_the_notices_line_and_in_a_frame_of_its_own() {
