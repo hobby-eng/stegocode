@@ -69,9 +69,25 @@ Acceptance: test every close path, cancellation and publication.
 - [ ] AppImage: pinned runtime, bundled dependencies, reproducible payload and signatures.
 - [ ] Windows executable and macOS application bundle: native IPC, input, protection, cleanup,
       signing and packaging tests.
+- [ ] Flatpak and Snap packages for Linux, each designed for its sandbox before release (see below).
+
+Inside a Flatpak or Snap sandbox the program cannot do what it does on the host today:
+
+- File dialogs go through the XDG FileChooser portal instead of `/usr/bin/zenity`, and the settings
+  guide opens through the OpenURI portal instead of `xdg-open`.
+- The no-swap scope: SPC asks systemd for a scope, which a sandbox blocks unless it is given access
+  to systemd on the session bus, a broad permission to weigh per CORE-55.
+- Locked-memory preparation: `pkexec` is not reachable from inside, and the sandbox inherits the
+  host's limit, so the package must explain how to raise it on the host.
+- Worker processes, dump protection and the trace check are verified again inside each sandbox.
+
+Where a protection cannot be met, operations are refused as on any host; the package says so
+instead of weakening the check.
 
 Acceptance: verified artifacts per OS/architecture; runtime evidence separate from cross-compilation.
 Refuse operations without required protections. Test Linux binary portability before claiming it.
+Flatpak and Snap builds pass the same protection checks as the native build, or their limits are
+stated before installation.
 
 ## 6. Mobile platforms
 
