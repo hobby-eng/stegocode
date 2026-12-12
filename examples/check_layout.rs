@@ -202,8 +202,15 @@ fn fill(ui: &Main) {
     ui.set_capacity_used("32 B".into());
     ui.set_capacity_free("3449 B".into());
     ui.set_set_notices(
-        "Notice on 1 photo: Photo-02.jpg (Taken in Samsung Expert RAW mode). Select it for details.".into(),
+        "Notice on 1 photo: Photo-01.jpg (Taken in Samsung Expert RAW mode). Select it for details.".into(),
     );
+    ui.set_profile_text("decoy/grow1/juniward".into());
+    ui.set_measured_options(ModelRc::new(VecModel::from(vec![
+        SharedString::from("Custom"),
+        SharedString::from("standard/frozen1/juniward"),
+        SharedString::from("decoy/grow1/juniward"),
+    ])));
+    ui.set_measured_i(2);
     let mut buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(480, 320);
     for (i, p) in buffer.make_mut_slice().iter_mut().enumerate() {
         let x = (i % 480) as u8;
@@ -218,7 +225,7 @@ fn fill(ui: &Main) {
             format: "Baseline 4:4:4".into(),
             size: "1.2 MiB".into(),
             room: "3.4 KiB".into(),
-            notice: n == 1,
+            notice: n == 0,
         })
         .collect::<Vec<_>>();
     ui.set_rows(ModelRc::new(VecModel::from(rows)));
@@ -261,13 +268,12 @@ fn popups(ui: &Main, output: &Path, theme: &str) -> Result<()> {
     ui.invoke_hide_memory_preparation();
     // The settings dialog in the advanced mode, every section shown.
     ui.set_depth(1);
-    ui.set_profile_text("decoy/grow1/juniward".into());
     ui.invoke_show_settings_popup();
     save(ui, output, &format!("{theme}-settings-dialog.png"))?;
     // The payload rate's help marker in the dialog, opened by a real click.
     ui.global::<Help>().on_entry(|_| HelpEntry {
         title: "Payload rate α".into(),
-        body: "Secret bits per non-zero JPEG coefficient. More gives more room but makes the photo easier to detect. Default 0.050; up to 0.05 is recommended, above 0.1 is riskier, above 0.2 is not recommended. Range 0.001–1.000.".into(),
+        body: "Record bits per non-zero AC coefficient. With decoy pads the decoy record to this size; the secret takes about 5 % of its bits. More gives more room but makes the photo easier to detect. Default 0.050; up to 0.05 is recommended, above 0.1 is riskier, above 0.2 is not recommended. Range 0.001–1.000.".into(),
         link: "Settings guide: payload rate".into(),
     });
     click(ui, 268., 297.);
