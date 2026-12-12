@@ -252,6 +252,45 @@ pub(super) fn job_of(ui: &Main, state: &State, operation: u8) -> Job {
     }
 }
 
+/// The core's own rules for each password a job takes, checked before anything leaves the
+/// window: its length and characters, and two different passwords where the job takes two.
+pub(super) fn check_passwords(
+    fields: &Fields,
+    active: [bool; 4],
+    operation: u8,
+) -> Result<(), String> {
+    let [first, _, second, _] = fields.snapshot([active[0], false, active[2], false])?;
+    let both = active[0] && active[2];
+    let open = |bytes: &[u8], label: &str| {
+        std::str::from_utf8(bytes)
+            .map_err(|_| format!("{label}: not valid text."))
+            .and_then(|text| {
+                stego_core::Password::new(text).map_err(|error| format!("{label}: {error}."))
+            })
+    };
+    let first = open(
+        first.as_bytes(),
+        if both { "Secret password" } else { "Password" },
+    )?;
+    if !both {
+        return Ok(());
+    }
+    let second = open(second.as_bytes(), "Decoy password")?;
+    if !first.same_as(&second) {
+        Ok(())
+    } else if operation == 2 {
+        Err(
+            "The decoy password must differ from the secret's: whoever has it would open both."
+                .into(),
+        )
+    } else {
+        Err(
+            "The two passwords are the same, but a secret behind a decoy always has its own."
+                .into(),
+        )
+    }
+}
+
 /// Which fields a job takes: password, text, decoy password, decoy text.
 fn fields_for(job: &Job) -> [bool; 4] {
     match job.operation {
@@ -293,6 +332,7 @@ pub(super) fn start_job(ui: &Main, state: &mut State, output: PathBuf) -> Result
         .fields
         .as_mut()
         .ok_or_else(|| "The secret fields are closed".to_owned())?;
+    check_passwords(fields, active, operation)?;
     // Hiding keeps the text for another try; reading takes the password out of the window.
     let secrets = if operation == 2 {
         fields.snapshot(active)?

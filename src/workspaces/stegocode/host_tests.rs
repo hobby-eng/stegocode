@@ -247,3 +247,36 @@ fn closing_the_hosted_window_goes_back_to_the_viewer() -> Result<(), Box<dyn std
     viewer.hide()?;
     Ok(())
 }
+
+#[test]
+fn passwords_follow_the_core_rules_before_a_job_starts() -> Result<(), Box<dyn std::error::Error>> {
+    let typed = |first: &str, second: &str| -> Result<Fields, String> {
+        let mut fields = Fields::new()?;
+        fields.edit_range(PASSWORD, first, 0, 0, 0)?;
+        fields.edit_range(DECOY_PASSWORD, second, 0, 0, 0)?;
+        Ok(fields)
+    };
+    let one = [true, false, false, false];
+    let two = [true, false, true, false];
+    let fields = typed("a public password 1", "short")?;
+    assert!(actions::check_passwords(&fields, one, 3).is_ok());
+    let short = actions::check_passwords(&fields, two, 2).unwrap_err();
+    assert!(short.starts_with("Decoy password: "), "{short}");
+    let empty = actions::check_passwords(&typed("", "")?, one, 3).unwrap_err();
+    assert!(empty.starts_with("Password: "), "{empty}");
+    // A composed and a decomposed é are one password after NFKD, so the pair is refused.
+    let same = typed("caf\u{e9} public password", "cafe\u{301} public password")?;
+    assert!(
+        actions::check_passwords(&same, two, 2)
+            .unwrap_err()
+            .contains("must differ")
+    );
+    assert!(
+        actions::check_passwords(&same, two, 4)
+            .unwrap_err()
+            .contains("the same")
+    );
+    let different = typed("caf\u{e9} public password", "another public password")?;
+    assert!(actions::check_passwords(&different, two, 5).is_ok());
+    Ok(())
+}
