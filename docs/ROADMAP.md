@@ -1,0 +1,100 @@
+# Roadmap
+
+Implementation stages for [Architecture](ARCHITECTURE.md). Checked tasks are implemented in the
+Linux prototype, which already provides Slint software rendering, SPC startup and worker checks,
+protected input buffers, carrier previews and the hide and recover actions.
+[Implementation status](ARCHITECTURE.md#implementation-status) lists its limits.
+
+## 1. Approved screen changes
+
+The look approved on 2026-12-12 in the Figma design file.
+
+- [ ] Help markers with a short explanation and a link to a settings guide for every unclear
+      setting; remove the helper text under fields.
+- [ ] Settings guide document: each setting, its range, default, effect and recommendation; UERD
+      marked as outdated and not recommended.
+- [ ] Payload rate as a number, 0.001–1.000 in steps of 0.001, default 0.050.
+- [ ] Every `Tuning` key in Advanced with its own reset; "Reset all to defaults" in the settings.
+- [ ] Automatic worker threads from cores and free memory, with a manual value in Advanced.
+- [ ] Copy and paste of the profile line.
+- [ ] Full self-test in the Tools menu, with a result list and a copyable report.
+- [ ] "Add or replace a carrier photo" on the Recover screen, using `stego_core::extend`.
+- [ ] A text for every core notice, including the camera RAW companion file and its reason.
+
+Acceptance: every control above reaches the core with its full range; resets restore the core's
+defaults; the window matches the approved frames in all three themes.
+
+## 2. Complete core coverage
+
+- [ ] Connect all core operations and parameters: inspect, capacity, hide/read, reading behind a
+      decoy, extension/replacement and both self-tests; text/file payloads for both layers.
+- [x] Numeric PIM **0–1023**; all **30 memory levels, 0–29**, labelled with MiB/GiB/TiB. Ranges and
+      amounts come from `WorkFactor`, not shortened GUI lists.
+- [ ] Separate secret/decoy passwords and work factors; linked by default, independently editable
+      in Advanced. Reading behind a decoy takes both pairs.
+- [ ] Refuse insufficient memory with an explanation; never silently lower selected settings.
+- [ ] Configurable recovery threshold, file-size units and capacity from the core's complete
+      configuration, including both payloads and overhead.
+- [ ] Audit secret rendering and cleanup; remove or explicitly bound ordinary plaintext copies.
+- [ ] Remove the dialogs and widgets that no screen uses any more.
+
+Acceptance: UI requests cover every operation, parameter boundary, distinct password settings and
+text/file path. Reading uses the original PIM/memory values; photos do not store them.
+
+## 3. Modules and process isolation
+
+- [ ] Freeze dependent core format/API contracts.
+- [ ] Prototype IPC endpoint transfer and authenticated worker readiness before splitting processes.
+- [ ] Add launcher, file broker and isolated media worker; isolate the window after setup.
+- [x] Use a new core worker per operation.
+- [ ] Publish recovered files through a pre-granted directory only.
+- [ ] Move the screen into a library that both StegoCode and Medley use.
+
+Acceptance: Linux tests cover admission failure, stale/substituted reports, cancellation, crashes,
+replacement and publication failure. Secrets never reach the media worker or the file broker.
+
+## 4. Session
+
+- [x] Check protections at startup before any secret field exists; offer memory preparation.
+- [x] Close session clears private state and checks again; unsaved input asks first.
+- [ ] Close on inactivity, minimization, screen lock and exit; reject stale replies.
+- [ ] Request screenshot exclusion where supported; document its limits.
+
+Acceptance: test every close path, cancellation and publication.
+
+## 5. Desktop distribution
+
+- [ ] Linux executable: runtime dependencies and supported-host tests.
+- [ ] AppImage: pinned runtime, bundled dependencies, reproducible payload and signatures.
+- [ ] Windows executable and macOS application bundle: native IPC, input, protection, cleanup,
+      signing and packaging tests.
+
+Acceptance: verified artifacts per OS/architecture; runtime evidence separate from cross-compilation.
+Refuse operations without required protections. Test Linux binary portability before claiming it.
+
+## 6. Mobile platforms
+
+- [ ] Evaluate Android isolated services and an iOS design without desktop child processes.
+- [ ] Specify input protection, file access and background/lock cleanup.
+
+Acceptance: platform-specific threat models, lifecycle tests and measured protection reports.
+
+## Cryptographic extensions
+
+Separate core work; not yet GUI options.
+
+- [ ] Keep XChaCha20-Poly1305 as default; evaluate AES-256-GCM-SIV and an independently keyed
+      XChaCha20/AES-256 cascade. Resolve nested AEAD versus encrypt-then-HMAC-SHA-512, key labels,
+      reader selection, capacity and format version before implementation.
+- [ ] Add RFC/Wycheproof vectors and startup self-tests per suite. Link decoy cipher/work factors
+      by default; warn before weakening them.
+- [ ] Detached ML-DSA-87 and SLH-DSA signatures over `SHA256SUMS`; specify parameter sets and
+      verification tools alongside platform signatures/provenance.
+
+Excluded: keys above 256 bits, Threefish, Serpent, Twofish, Camellia, Kuznyechik, triple cascades and
+post-quantum KEMs in password records. Source-backed research belongs in core documentation.
+
+## Planned core features
+
+- [ ] Several files in one secret, with their names, extensions and contents restored (stego-core).
+- [ ] Other carrier formats after JPEG.

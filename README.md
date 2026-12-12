@@ -1,0 +1,75 @@
+# StegoCode
+
+> [!WARNING]
+> StegoCode is a prototype, not a production release. Keep the original photos and a separate copy
+> of anything you need to recover.
+
+StegoCode is a highly configurable steganography tool. A non-exhaustive review found no direct
+competitor documenting the same combination of features; see the
+[reviewed tools and comparison](docs/COMPARISON.md).
+
+It encrypts text or a file and hides it in JPEG photos. A record can carry a decoy with its own
+password, and one secret can be spread over several photos, recoverable from all of them or from
+any **k of n**. JPEG is the carrier format today; other formats are planned. The same StegoCode
+screen is also built into the [Medley](https://github.com/hobby-eng/medley) photo viewer.
+
+[Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Run on Linux](#run-on-linux)
+
+| Feature                                        | What it does                                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| [Hide and recover](#hiding-and-recovery)       | Hide text or one file per record in four Core modes; recover files with their stored names. |
+| [Capacity and threshold](#hiding-and-recovery) | Estimate secret and decoy capacity for the selected photos, including k-of-n recovery.      |
+| [Password settings](#passwords-and-protection) | Enter or generate passwords and choose independent PIM and memory settings for each record. |
+| [Protection](#passwords-and-protection)        | Check the process and memory protections before any secret is entered or processed.         |
+
+## Run on Linux
+
+StegoCode builds against [stego-core](https://github.com/hobby-eng/stego-core) in the folder beside
+it, and `rust-toolchain.toml` selects Rust 1.100.1:
+
+```sh
+git clone https://github.com/hobby-eng/stego-core
+git clone https://github.com/hobby-eng/stegocode
+cd stegocode
+cargo run --locked --release
+```
+
+The window opens straight on the Hide and Recover screen. Add carrier photos with **Add files…**,
+by dropping them on the list, or by giving their paths after `--`. File dialogs require Zenity.
+Windows and macOS builds have not been verified.
+
+## Hiding and recovery
+
+Choose a record mode, add JPEG carriers, and select the **Text** or **File** tab for each record.
+The capacity display updates when the payload or settings change. The modes use space differently;
+a decoy does not simply divide the available capacity in half.
+
+Stego Core encrypts records with XChaCha20-Poly1305 and derives keys using Argon2id. For **k-of-n**
+recovery, Reed–Solomon coding splits the encrypted message and Shamir sharing splits its key.
+
+Each record currently accepts one file. Multiple files in one secret are planned. Hiding creates
+new JPEGs; recovery writes new files using the names stored in the records. Existing destinations
+are never overwritten.
+
+## Passwords and protection
+
+Each password has PIM **0–1023** and **30 memory levels**, from **128 MiB to 3 TiB**. Recovery needs
+the same settings. The desktop worker checks available memory and limits its operation budget to
+**65,535 MiB**; levels above that budget cannot run in this prototype.
+
+At startup StegoCode checks the Linux process protections and the start of its Secret Protection
+Core (SPC) 0.4.1 worker. Each hide or recovery operation runs in a fresh worker with strict
+protected-memory checks. If a required protection is unavailable, the operation is refused.
+
+If the locked-memory limit is too low, StegoCode offers to prepare memory. Preparation may ask for
+system authorization. A replacement window opens, and the previous one closes only when the new one
+is ready. This raises the limit for that process tree without changing system configuration. It
+does not reserve RAM.
+
+Passwords are masked unless explicitly revealed. Entered secret text remains visible. Clipboard
+operations are explicit and outside SPC's protection guarantees.
+
+## Audits
+
+[Audit and verification records](docs/audits/README.md) contain the build and test history.
+Line coverage has not been measured; the first measurement is due with the first release.

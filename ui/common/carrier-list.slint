@@ -1,0 +1,39 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Caption } from "controls.slint";
+export struct PhotoRow { thumb: image, name: string, format: string, size: string, room: string }
+// The carrier table: each photo's thumbnail, name, format, size and estimated capacity.
+export component CarrierList inherits Rectangle {
+    in property <[PhotoRow]> rows;
+    in property <int> selected;
+    callback select(int);
+    clip: true;
+    if root.rows.length == 0: Text { text: "Add one or more carrier files"; color: Theme.muted; horizontal-alignment: center; vertical-alignment: center; }
+    VerticalLayout {
+        spacing: 8px;
+        HorizontalLayout {
+            height: 28px; padding-left: 8px; padding-right: 8px; spacing: 12px;
+            Caption { text: "File"; horizontal-stretch: 1; }
+            Caption { text: "Format"; width: 100px; }
+            Caption { text: "Size"; width: 72px; }
+            Caption { text: "Capacity"; width: 96px; }
+        }
+        ScrollView { horizontal-scrollbar-policy: always-off;
+            VerticalLayout { spacing: 8px; alignment: start;
+                for row[i] in root.rows: Rectangle {
+                    height: 72px;
+                    background: i == root.selected ? Theme.sel : row-hover.has-hover ? Theme.hover : Theme.panel;
+                    border-radius: 5px; border-width: 1px; border-color: i == root.selected ? Theme.accent : Theme.line;
+                    HorizontalLayout { padding: 8px; spacing: 12px;
+                        Image { width: 64px; source: row.thumb; image-fit: contain; }
+                        Caption { text: row.name; color: Theme.text; horizontal-stretch: 1; }
+                        Caption { text: row.format; width: 100px; font-size: 11px; }
+                        Caption { text: row.size; width: 72px; }
+                        Caption { text: row.room; width: 96px; color: Theme.good; }
+                    }
+                    row-hover := TouchArea { clicked => { root.select(i); } }
+                }
+            }
+        }
+    }
+}
