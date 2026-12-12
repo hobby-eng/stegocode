@@ -27,15 +27,17 @@ screen is also built into the [Medley](https://github.com/hobby-eng/medley) phot
 
 ## Run on Linux
 
-StegoCode builds against [stego-core](https://github.com/hobby-eng/stego-core) in the folder beside
-it, and `rust-toolchain.toml` selects Rust 1.100.1:
+StegoCode takes [stego-core](https://github.com/hobby-eng/stego-core) from GitHub at the exact
+commit named in `Cargo.toml`, and `rust-toolchain.toml` selects Rust 1.100.1:
 
 ```sh
-git clone https://github.com/hobby-eng/stego-core
 git clone https://github.com/hobby-eng/stegocode
 cd stegocode
 cargo run --locked --release
 ```
+
+To build against a local copy of stego-core while changing both, add a `[patch]` entry for it in
+your own Cargo configuration rather than editing `Cargo.toml`.
 
 The window opens straight on the Hide and Recover screen. Add carrier photos with **Add files…**,
 by dropping them on the list, or by giving their paths after `--`. File dialogs require Zenity.

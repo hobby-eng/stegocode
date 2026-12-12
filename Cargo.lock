@@ -3990,6 +3990,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 [[package]]
 name = "stego-core"
 version = "0.1.0"
+source = "git+https://github.com/hobby-eng/stego-core?rev=36c96f79413c68cd19d9b9b5b8433ddfeb21ecf9#36c96f79413c68cd19d9b9b5b8433ddfeb21ecf9"
 dependencies = [
  "argon2",
  "chacha20",
