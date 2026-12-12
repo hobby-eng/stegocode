@@ -292,12 +292,12 @@ export component Main inherits Window {
                 }
                 Rule { y: parent.height - 1px; width: parent.width; }
             }
-            // Each menu opens just below its own entry; Tools follows View in Advanced.
+            // Each menu opens just below its own entry.
             if root.menu-visible: Rectangle { background: Theme.panel; height: 32px;
                 HorizontalLayout { padding-left: 16px; padding-right: 16px; spacing: 2px;
                     file-entry := MenuButton { text: "File"; clicked => { file-menu.show(); } }
                     view-entry := MenuButton { text: "View"; clicked => { view-menu.show(); } }
-                    if root.depth == 1: MenuButton { text: "Tools"; clicked => { tools-menu.show(); } }
+                    tools-entry := MenuButton { text: "Tools"; clicked => { tools-menu.show(); } }
                     help-entry := MenuButton { text: "Help"; clicked => { help-menu.show(); } }
                     Rectangle { horizontal-stretch: 1; }
                     MenuButton { text: root.menu-visible ? "Hide menu" : "Show menu"; clicked => { root.menu-visible = !root.menu-visible; } }
@@ -325,11 +325,11 @@ export component Main inherits Window {
                             MenuButton { text: "Light"; checkable: true; checked: Theme.v == 4; clicked => { view-menu.close(); Theme.v = 4; } }
                             MenuButton { text: "Night"; checkable: true; checked: Theme.v == 1; clicked => { view-menu.close(); Theme.v = 1; } }
                             Rule {}
-                            MenuButton { text: "Hide menu"; shortcut: "Ctrl+M"; clicked => { view-menu.close(); root.menu-visible = false; } }
+                            MenuButton { text: "Hide menu"; shortcut: "Ctrl+M"; checkable: true; clicked => { view-menu.close(); root.menu-visible = false; } }
                         }
                     }
                 }
-                tools-menu := PopupWindow { x: view-entry.x + view-entry.width + 2px; y: 32px; width: 240px;
+                tools-menu := PopupWindow { x: tools-entry.x; y: 32px; width: 240px;
                     Rectangle { background: Theme.raise; border-width: 1px; border-color: Theme.line; border-radius: 6px;
                         VerticalLayout { padding: 6px; spacing: 2px;
                             MenuButton { text: "Prepare memory…"; available: !root.busy; clicked => { tools-menu.close(); root.show-memory-preparation(); } }
@@ -457,13 +457,13 @@ export component Main inherits Window {
                                         HorizontalLayout { height: 16px; spacing: 6px;
                                             Caption { text: "Cost model"; font-size: 11px; horizontal-stretch: 0; }
                                             VerticalLayout { alignment: center; HelpMarker { topic: "cost-model"; } }
-                                            if root.model-i == 0: Caption { text: "/ σ exponent E"; font-size: 11px; horizontal-stretch: 0; }
+                                            if root.model-i == 0: Caption { text: "/ σ"; font-size: 11px; horizontal-stretch: 0; }
                                             if root.model-i == 0: VerticalLayout { alignment: center; HelpMarker { topic: "sigma"; } }
                                             Rectangle { horizontal-stretch: 1; }
                                         }
                                         HorizontalLayout { spacing: 6px;
                                             Picker { min-width: 0px; options: root.model-options; current <=> root.model-i; changed => { root.settings-changed(); } }
-                                            if root.model-i == 0: SpinBox { width: 76px; height: 28px; minimum: -12; maximum: -2; value <=> root.sigma-exponent; edited => { root.settings-changed(); } }
+                                            if root.model-i == 0: NumberField { width: 44px; label: "J-UNIWARD sigma exponent"; text <=> root.sigma-text; invalid: root.invalid.sigma; edited(t) => { root.setting-edited("sigma", t); } }
                                         }
                                     }
                                     if root.depth == 0: Rectangle { width: settings-panel.field-width; }
@@ -514,7 +514,7 @@ export component Main inherits Window {
                                         Action { text: root.additional-name == "" ? "Choose a new JPEG…" : root.additional-name; available: !root.busy; clicked => { root.pick-additional(); } }
                                         if root.recovery-action == 2: HorizontalLayout { spacing: 8px;
                                             Caption { text: "Part number (1–" + root.part-limit + ")"; }
-                                            SpinBox { minimum: 1; maximum: root.part-limit; value <=> root.part-number; enabled: !root.busy; edited => { root.settings-changed(); } }
+                                            SpinBox { height: 28px; minimum: 1; maximum: root.part-limit; value <=> root.part-number; enabled: !root.busy; edited => { root.settings-changed(); } }
                                         }
                                         Text {
                                             text: root.read-behind
@@ -761,16 +761,19 @@ export component Main inherits Window {
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.panel; border-width: 1px; border-color: Theme.edge; border-radius: 8px;
-            VerticalLayout { padding: 16px; spacing: 12px;
-                Heading { height: 26px; text: root.report-title; }
-                Rectangle { background: Theme.panel2; border-width: 1px; border-color: Theme.edge; border-radius: 6px;
-                    VerticalLayout { padding: 12px;
-                        body := ScrollView {
-                            Text { width: body.visible-width - 12px; text: root.report-text; color: Theme.text; wrap: word-wrap; }
+            VerticalLayout { padding: 20px; spacing: 12px;
+                HorizontalLayout { spacing: 12px;
+                    Heading { text: root.report-title; font-size: 18px; horizontal-stretch: 1; }
+                    Action { text: "Close"; width: 72px; clicked => { root.hide-report(); } }
+                }
+                Rectangle { background: Theme.panel2; border-width: 1px; border-color: Theme.line; border-radius: 6px;
+                    ScrollView { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
+                        horizontal-scrollbar-policy: always-off; content-width: self.visible-width;
+                        VerticalLayout { padding: 12px; alignment: start;
+                            Text { text: root.report-text; color: Theme.text; font-size: 12px; wrap: word-wrap; }
                         }
                     }
                 }
-                HorizontalLayout { alignment: end; Action { width: 100px; text: "Close"; clicked => { root.hide-report(); } } }
             }
         }
     }

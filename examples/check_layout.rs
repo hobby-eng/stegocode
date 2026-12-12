@@ -101,8 +101,11 @@ fn main() -> Result<()> {
             if tab == 1 {
                 ui.set_part_limit(stego_core::THRESHOLD_MAX as i32);
                 ui.set_part_number(3);
-                ui.set_recovery_action(2);
-                save(&ui, &output, &format!("{name}-replace.png"))?;
+                ui.set_additional_name("Photo-05.jpg".into());
+                for (action, suffix) in [(1, "add"), (2, "replace")] {
+                    ui.set_recovery_action(action);
+                    save(&ui, &output, &format!("{name}-{suffix}.png"))?;
+                }
                 ui.set_recovery_action(0);
             }
         }
@@ -110,8 +113,19 @@ fn main() -> Result<()> {
     ui.global::<Theme>().set_v(3);
     ui.set_tab(0);
     layout_check::check(&ui, Some(&output))?;
-    popups(&ui, &output)?;
-    menus(&ui, &output)?;
+    for (theme, name) in [(3, "gray"), (4, "light"), (1, "night")] {
+        if std::env::args()
+            .nth(4)
+            .is_some_and(|selected| selected != name)
+        {
+            continue;
+        }
+        ui.global::<Theme>().set_v(theme);
+        popups(&ui, &output, name)?;
+        menus(&ui, &output, name)?;
+        narrow(&ui, &window, &output, name)?;
+    }
+    ui.global::<Theme>().set_v(3);
     println!("Final appearance: {}", ui.global::<Theme>().get_v());
     Ok(())
 }
@@ -214,7 +228,7 @@ fn fill(ui: &Main) {
 }
 
 /// The password generator and the memory preparation, as they open over the screen.
-fn popups(ui: &Main, output: &Path) -> Result<()> {
+fn popups(ui: &Main, output: &Path, theme: &str) -> Result<()> {
     ui.on_password_entropy(|kind, count, _, _, _, _, _| {
         let size: f64 = if kind == 1 { 7776.0 } else { 79.0 };
         format!(
@@ -233,19 +247,19 @@ fn popups(ui: &Main, output: &Path) -> Result<()> {
         ui.set_generator_status(
             "Copy requested. Clipboard history may retain the password.".into(),
         );
-        save(ui, output, &format!("{name}.png"))?;
+        save(ui, output, &format!("{theme}-{name}.png"))?;
         ui.invoke_close_generator();
     }
     ui.set_memory_limits("This window: 8 MiB soft / 8 MiB hard. The new limit applies only to the new window and its workers.".into());
     ui.set_memory_result("No secret state is transferred to the new window.".into());
     ui.invoke_show_memory_preparation();
-    save(ui, output, "memory-preparation.png")?;
+    save(ui, output, &format!("{theme}-memory-preparation.png"))?;
     ui.invoke_hide_memory_preparation();
     // The settings dialog in the advanced mode, every section shown.
     ui.set_depth(1);
     ui.set_profile_text("decoy/grow1/juniward".into());
     ui.invoke_show_settings_popup();
-    save(ui, output, "settings-dialog.png")?;
+    save(ui, output, &format!("{theme}-settings-dialog.png"))?;
     // The payload rate's help marker in the dialog, opened by a real click.
     ui.global::<Help>().on_entry(|_| HelpEntry {
         title: "Payload rate α".into(),
@@ -253,7 +267,7 @@ fn popups(ui: &Main, output: &Path) -> Result<()> {
         link: "Settings guide: payload rate".into(),
     });
     click(ui, 268., 297.);
-    save(ui, output, "help-popover.png")?;
+    save(ui, output, &format!("{theme}-help-popover.png"))?;
     click(ui, 700., 380.);
     ui.invoke_hide_settings_popup();
     // The full self-test's dialog with the checks of a finished run.
@@ -279,15 +293,22 @@ fn popups(ui: &Main, output: &Path) -> Result<()> {
     ui.set_self_test_summary("8 of 8 checks passed in 38 s. Published known answers for every algorithm, then a whole hide-and-read job on the built-in sample photo.".into());
     ui.set_protected(true);
     ui.invoke_show_self_test();
-    save(ui, output, "self-test.png")?;
+    save(ui, output, &format!("{theme}-self-test.png"))?;
     ui.invoke_hide_self_test();
+    // A report from the Tools menu, with the core's own lines for a public fixture photo.
+    ui.invoke_show_report(
+        "Photo inspection".into(),
+        "Photo 1 · JPEG · 1258291 bytes\n  1024 × 1024 px · Baseline · 4:4:4 · 1 scans\n  Estimated quality 92\n  Recommended room 3481 bytes · maximum 17405 bytes · 139240 sites\n  Keep the original photo private. If the camera also saved a RAW file, keep that file private too.\n  14 JPEG segments · 0 trailing bytes".into(),
+    );
+    save(ui, output, &format!("{theme}-report.png"))?;
+    ui.invoke_hide_report();
     ui.invoke_hide_leave_prompt();
     ui.invoke_close_generator();
     Ok(())
 }
 
 /// Each menu opened by a real click on its entry; extra x,y arguments probe further clicks.
-fn menus(ui: &Main, output: &Path) -> Result<()> {
+fn menus(ui: &Main, output: &Path, theme: &str) -> Result<()> {
     ui.set_menu_visible(true);
     ui.set_depth(1);
     let _ = ui.window().take_snapshot()?;
@@ -298,23 +319,23 @@ fn menus(ui: &Main, output: &Path) -> Result<()> {
         (186., "help"),
     ] {
         click(ui, x, 80.);
-        save(ui, output, &format!("{name}-menu.png"))?;
+        save(ui, output, &format!("{theme}-{name}-menu.png"))?;
         // A click outside the open menu closes it before the next one opens.
         click(ui, 700., 80.);
     }
     ui.invoke_show_shortcuts();
-    save(ui, output, "keyboard-shortcuts.png")?;
+    save(ui, output, &format!("{theme}-keyboard-shortcuts.png"))?;
     ui.invoke_hide_shortcuts();
     ui.set_version(env!("CARGO_PKG_VERSION").into());
     ui.set_licence(env!("CARGO_PKG_LICENSE").into());
     ui.set_project_link(env!("CARGO_PKG_REPOSITORY").into());
     ui.invoke_show_about();
-    save(ui, output, "about.png")?;
+    save(ui, output, &format!("{theme}-about.png"))?;
     ui.invoke_hide_about();
     for (index, point) in std::env::args().skip(5).enumerate() {
         let (x, y) = point.split_once(',').ok_or("Expected x,y probe point")?;
         click(ui, x.parse()?, y.parse()?);
-        save(ui, output, &format!("menu-step-{index}.png"))?;
+        save(ui, output, &format!("{theme}-menu-step-{index}.png"))?;
     }
     Ok(())
 }
@@ -365,5 +386,17 @@ fn native_frame() -> Result<()> {
         .take()
         .ok_or("Native check did not run")??;
     println!("Native decorations disabled; close-request veto preserved.");
+    Ok(())
+}
+
+/// The advanced screen at the narrowest window the program allows.
+fn narrow(ui: &Main, window: &MinimalSoftwareWindow, output: &Path, theme: &str) -> Result<()> {
+    let size = window.size();
+    window.set_size(PhysicalSize::new(960, 800));
+    ui.set_depth(1);
+    ui.set_tab(0);
+    ui.set_model_i(0);
+    save(ui, output, &format!("{theme}-narrow-advanced.png"))?;
+    window.set_size(size);
     Ok(())
 }

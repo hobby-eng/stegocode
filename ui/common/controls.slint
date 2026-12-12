@@ -72,6 +72,7 @@ export component MenuItem inherits FocusScope {
             label := Text { text: root.text; color: root.available ? Theme.soft : Theme.muted; font-size: 13px; font-weight: 400; overflow: elide; vertical-alignment: center; horizontal-alignment: left; horizontal-stretch: 1; }
             if root.shortcut != "": Text { text: root.shortcut; color: Theme.muted; font-size: 12px; vertical-alignment: center; horizontal-alignment: right; horizontal-stretch: 0; }
         }
-        hover := TouchArea { enabled: root.available; mouse-cursor: root.available ? pointer : default; clicked => { root.focus(); root.clicked(); } }
+        // A click does not take the focus, so no focus ring stays on the menu bar.
+        hover := TouchArea { enabled: root.available; mouse-cursor: root.available ? pointer : default; clicked => { root.clicked(); } }
     }
 }
