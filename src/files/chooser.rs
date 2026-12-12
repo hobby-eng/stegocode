@@ -1,77 +1,89 @@
-//! Linux desktop choices. Output kind is explicit: JPEG, photo set, or recovered bytes.
-use std::path::{Path, PathBuf};
+//! File choices. Each role asks for one kind of choice, the same on every system; the system's
+//! own dialog asks it. Output kind is explicit: JPEG, photo set, or recovered bytes.
+use std::path::Path;
+
+#[cfg(target_os = "linux")]
+#[path = "chooser/zenity.rs"]
+mod system;
+
+#[cfg(windows)]
+#[path = "chooser/windows.rs"]
+mod system;
+
+#[cfg(target_os = "macos")]
+#[path = "chooser/macos.rs"]
+mod system;
+
+/// What a dialog asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    /// Several existing files: the carrier photos.
+    Photos,
+    /// One existing file.
+    File,
+    /// One existing folder, for a recovered file.
+    Folder,
+    /// A new name to save under.
+    Save,
+}
+
+/// One dialog: its kind, its title, the name a save suggests and whether the result is a JPEG.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Choice {
+    kind: Kind,
+    title: &'static str,
+    suggested: Option<&'static str>,
+    jpeg: bool,
+}
+
+impl Choice {
+    /// The dialog a role asks for in an operation; recovery (3 and 4) saves into a folder.
+    fn of(role: i32, operation: i32) -> Result<Self, String> {
+        let plain = |kind, title| Self {
+            kind,
+            title,
+            suggested: None,
+            jpeg: false,
+        };
+        Ok(match role {
+            0 => plain(Kind::Photos, "Choose photos"),
+            1 => plain(Kind::File, "Choose the additional JPEG"),
+            2 | 3 => plain(Kind::File, "Choose a payload file"),
+            4 | 8 if matches!(operation, 3 | 4) => plain(Kind::Folder, "Choose recovery folder"),
+            4 | 8 => Self {
+                kind: Kind::Save,
+                title: if operation == 2 {
+                    "Name a new output folder"
+                } else {
+                    "Save a new file"
+                },
+                suggested: Some(suggested_name(operation)),
+                jpeg: operation == 1,
+            },
+            _ => return Err("Unknown file choice.".into()),
+        })
+    }
+}
 
 pub(super) fn choose(role: i32, operation: i32) -> Result<Vec<String>, String> {
-    let mut command = std::process::Command::new("/usr/bin/zenity");
-    command.arg("--file-selection");
-    let output = matches!(role, 4 | 8);
-    match role {
-        0 => {
-            command.args(["--title=Choose photos", "--multiple", "--separator=\u{1f}"]);
-        }
-        1 => {
-            command.arg("--title=Choose the additional JPEG");
-        }
-        2 | 3 => {
-            command.arg("--title=Choose a payload file");
-        }
-        4 | 8 if matches!(operation, 3 | 4) => {
-            command.args(["--directory", "--title=Choose recovery folder"]);
-        }
-        4 | 8 => {
-            command.args([
-                "--save",
-                if operation == 2 {
-                    "--title=Name a new output folder"
-                } else {
-                    "--title=Save a new file"
-                },
-            ]);
-        }
-        _ => return Err("Unknown file choice.".into()),
+    let choice = Choice::of(role, operation)?;
+    let chosen = show(&choice)?;
+    if choice.jpeg {
+        chosen.iter().map(|path| jpeg_path(path)).collect()
+    } else {
+        Ok(chosen)
     }
-    let directory = pictures_dir();
-    if let Some(directory) = directory {
-        let save_name = output && !matches!(operation, 3 | 4);
-        let initial = if save_name {
-            directory.join(suggested_name(operation))
-        } else {
-            directory.join("")
-        };
-        let mut argument = std::ffi::OsString::from("--filename=");
-        argument.push(initial);
-        if !save_name {
-            argument.push(std::path::MAIN_SEPARATOR.to_string());
-        }
-        command.arg(argument);
-    } else if output && !matches!(operation, 3 | 4) {
-        command.arg(format!("--filename={}", suggested_name(operation)));
-    }
-    if output && operation == 1 {
-        command.arg("--file-filter=JPEG image | *.jpg *.jpeg *.JPG *.JPEG");
-    }
-    let result = command
-        .output()
-        .map_err(|e| format!("File chooser unavailable: {e}"))?;
-    if result.status.code() == Some(1) {
-        return Ok(Vec::new());
-    }
-    if !result.status.success() {
-        return Err("The file chooser could not complete.".into());
-    }
-    let chosen = String::from_utf8(result.stdout).map_err(|_| "Choose a UTF-8 file path.")?;
-    chosen
-        .trim_end_matches('\n')
-        .split('\u{1f}')
-        .filter(|s| !s.is_empty())
-        .map(|path| {
-            if output && operation == 1 {
-                jpeg_path(path)
-            } else {
-                Ok(path.to_owned())
-            }
-        })
-        .collect()
+}
+
+/// The system's dialog; an empty list when the person cancels it.
+#[cfg(any(target_os = "linux", windows, target_os = "macos"))]
+fn show(choice: &Choice) -> Result<Vec<String>, String> {
+    system::show(choice)
+}
+
+#[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
+fn show(_choice: &Choice) -> Result<Vec<String>, String> {
+    Err("File dialogs are not available on this system.".into())
 }
 
 fn suggested_name(operation: i32) -> &'static str {
@@ -93,24 +105,6 @@ fn jpeg_path(value: &str) -> Result<String, String> {
     }
 }
 
-fn pictures_dir() -> Option<PathBuf> {
-    // XDG resolves localized and relocated Pictures directories without evaluating shell files.
-    if let Ok(result) = std::process::Command::new("/usr/bin/xdg-user-dir")
-        .arg("PICTURES")
-        .output()
-        && result.status.success()
-        && let Ok(text) = String::from_utf8(result.stdout)
-    {
-        let path = PathBuf::from(text.trim_end_matches('\n'));
-        if path.is_absolute() && path.is_dir() {
-            return Some(path);
-        }
-    }
-    let home = PathBuf::from(std::env::var_os("HOME")?);
-    let pictures = home.join("Pictures");
-    Some(if pictures.is_dir() { pictures } else { home })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -123,5 +117,25 @@ mod tests {
         assert_eq!(suggested_name(1), "out.jpg");
         assert_eq!(suggested_name(2), "out");
         assert_eq!(suggested_name(3), "recovered.bin");
+    }
+
+    #[test]
+    fn each_role_asks_for_its_own_kind_of_choice() {
+        let kind = |role, operation| Choice::of(role, operation).map(|choice| choice.kind);
+        assert_eq!(kind(0, 0), Ok(Kind::Photos));
+        assert_eq!(kind(1, 5), Ok(Kind::File));
+        assert_eq!(kind(2, 2), Ok(Kind::File));
+        assert_eq!(kind(3, 2), Ok(Kind::File));
+        for role in [4, 8] {
+            assert_eq!(kind(role, 3), Ok(Kind::Folder));
+            assert_eq!(kind(role, 4), Ok(Kind::Folder));
+            assert_eq!(kind(role, 1), Ok(Kind::Save));
+            assert_eq!(kind(role, 2), Ok(Kind::Save));
+        }
+        let single = Choice::of(4, 1);
+        assert!(single.is_ok_and(|choice| choice.jpeg && choice.suggested == Some("out.jpg")));
+        let set = Choice::of(8, 2);
+        assert!(set.is_ok_and(|choice| !choice.jpeg && choice.title == "Name a new output folder"));
+        assert!(Choice::of(5, 1).is_err());
     }
 }

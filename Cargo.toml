@@ -33,6 +33,38 @@ wayland-client = { version = "=0.31.15", features = ["system", "dlopen"] }
 # Slint 1.19's two Fontique versions share one fontconfig-sys build.
 fontique012 = { package = "fontique", version = "=0.12.0", features = ["fontconfig-dlopen"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# Opens files without waiting on a named pipe, as on Linux.
+libc = "=0.2.191"
+# AppKit's open and save panels, run on the main thread with a completion handler.
+objc2 = "=0.6.5"
+objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+  "std",
+  "NSArray",
+  "NSString",
+  "NSURL",
+] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "NSApplication",
+  "NSOpenPanel",
+  "NSPanel",
+  "NSResponder",
+  "NSSavePanel",
+  "NSWindow",
+] }
+block2 = "=0.6.2"
+
+[target.'cfg(windows)'.dependencies]
+# The shell's file dialogs and ShellExecuteW, which opens the settings guide.
+windows = { version = "=0.62.2", features = [
+  "Win32_System_Com",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
 [profile.dev]
 debug = 0
 

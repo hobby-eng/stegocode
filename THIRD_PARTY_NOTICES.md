@@ -8,8 +8,13 @@ The locked dependency graph is in `Cargo.lock`. The direct runtime dependencies 
 | [Secret Protection Core](https://crates.io/crates/secret-protection-core) | 0.4.1                     | Protected buffers, isolated worker and atomic output publication. MIT or Apache-2.0.                               |
 | [Slint](https://crates.io/crates/slint)                                   | 1.19.1                    | Native window, keyboard events and software rendering. GPL-3.0-only, Slint Royalty-free 2.0 or Slint Software 3.0. |
 | [getrandom](https://crates.io/crates/getrandom)                           | 0.4.4                     | Operating system randomness for new records. MIT or Apache-2.0.                                                    |
-| [libc](https://crates.io/crates/libc)                                     | 0.2.191                   | Linux process protection, process startup and file-open flags. MIT or Apache-2.0.                                  |
+| [libc](https://crates.io/crates/libc)                                     | 0.2.191                   | Linux process protection and process startup; file-open flags on Linux and macOS. MIT or Apache-2.0.               |
 | [Fontique](https://crates.io/crates/fontique)                             | 0.12.0                    | Aligns fontconfig loading across the two Fontique releases used by Slint's Linux stack. MIT or Apache-2.0.         |
+| [windows](https://crates.io/crates/windows)                               | 0.62.2                    | Windows only: the shell's file dialogs and ShellExecuteW, which opens the settings guide. MIT or Apache-2.0.       |
+| [objc2](https://crates.io/crates/objc2)                                   | 0.6.5                     | macOS only: calls into AppKit and the main-thread check for its panels. MIT.                                       |
+| [objc2-foundation](https://crates.io/crates/objc2-foundation)             | 0.3.2                     | macOS only: the strings, file URLs and arrays the panels take and give. MIT.                                       |
+| [objc2-app-kit](https://crates.io/crates/objc2-app-kit)                   | 0.3.2                     | macOS only: AppKit's open and save panels. Zlib, Apache-2.0 or MIT.                                                |
+| [block2](https://crates.io/crates/block2)                                 | 0.6.2                     | macOS only: the completion handler of a panel. MIT.                                                                |
 
 ## EFF large wordlist
 

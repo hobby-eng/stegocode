@@ -1,5 +1,5 @@
 //! The words behind each help marker, and the settings guide they link to. The guide opens from a
-//! fixed table of headings, through xdg-open with a fixed argument and no shell.
+//! fixed table of headings, with the system's own viewer (`files::viewer`).
 
 use super::*;
 use std::path::Path;
@@ -227,28 +227,6 @@ fn guide_path() -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
-/// A `file://` URL of an absolute path. Every byte but letters, digits, `-._~` and `/` is
-/// percent-encoded, so a `#`, `?` or `%` in a folder name stays part of the path.
-fn file_url(path: &Path) -> Option<String> {
-    use std::fmt::Write as _;
-    if !path.is_absolute() {
-        return None;
-    }
-    #[cfg(unix)]
-    let bytes = std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str());
-    #[cfg(not(unix))]
-    let bytes = path.to_str()?.as_bytes();
-    let mut url = String::from("file://");
-    for &byte in bytes {
-        if byte.is_ascii_alphanumeric() || b"-._~/".contains(&byte) {
-            url.push(char::from(byte));
-        } else {
-            let _ = write!(url, "%{byte:02X}");
-        }
-    }
-    Some(url)
-}
-
 /// Opens the guide at a topic's heading with the desktop's own viewer; the key `guide` opens
 /// it at the top.
 fn open_guide(ui: &Main, key: &str) {
@@ -260,42 +238,37 @@ fn open_guide(ui: &Main, key: &str) {
         };
         Some(anchor(topic.heading))
     };
-    let Some(plain) = guide_path().as_deref().and_then(file_url) else {
+    let Some(path) = guide_path() else {
         ui.set_toast(
             "The settings guide is not installed: StegoCode looks for docs/SETTINGS.md beside the program."
                 .into(),
         );
         return;
     };
-    let mut attempts = Vec::new();
-    if let Some(heading) = heading {
-        attempts.push(format!("{plain}#{heading}"));
-    }
-    attempts.push(plain);
+    in_background(
+        ui,
+        move || crate::files::viewer::open_document(&path, heading.as_deref()),
+        "The settings guide could not be opened.",
+    );
+}
+
+/// Runs `open` on a thread of its own, as the system's viewer may take a while to answer, and
+/// shows `failure` when it did not open.
+fn in_background(ui: &Main, open: impl FnOnce() -> bool + Send + 'static, failure: &'static str) {
     let weak = ui.as_weak();
     let spawned = std::thread::Builder::new()
         .name("stegocode-guide".into())
         .spawn(move || {
-            // A viewer that cannot take the heading still opens the file.
-            let opened = attempts.into_iter().any(|argument| {
-                std::process::Command::new("/usr/bin/xdg-open")
-                    .arg(argument)
-                    .stdin(std::process::Stdio::null())
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null())
-                    .status()
-                    .is_ok_and(|status| status.success())
-            });
-            if !opened {
+            if !open() {
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(ui) = weak.upgrade() {
-                        ui.set_toast("The settings guide could not be opened.".into());
+                        ui.set_toast(failure.into());
                     }
                 });
             }
         });
     if spawned.is_err() {
-        ui.set_toast("The settings guide could not be opened.".into());
+        ui.set_toast(failure.into());
     }
 }
 
@@ -343,16 +316,7 @@ mod tests {
     }
 
     #[test]
-    fn the_guide_url_keeps_every_byte_of_its_path() {
-        assert_eq!(
-            file_url(Path::new("/home/public/My Apps#1/100%/docs/SETTINGS.md")).as_deref(),
-            Some("file:///home/public/My%20Apps%231/100%25/docs/SETTINGS.md")
-        );
-        assert_eq!(
-            file_url(Path::new("/opt/\u{e9}t\u{e9}?/SETTINGS.md")).as_deref(),
-            Some("file:///opt/%C3%A9t%C3%A9%3F/SETTINGS.md")
-        );
-        assert!(file_url(Path::new("docs/SETTINGS.md")).is_none());
+    fn the_guide_is_looked_for_beside_the_program_and_one_folder_up() {
         let places = guide_places(Path::new("/opt/stegocode/bin/StegoCode"));
         assert_eq!(
             places[..3],

@@ -13,8 +13,13 @@ use crate::jobs::{Inputs, OutputFile};
 const MAX_PHOTO_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_PAYLOAD_BYTES: u64 = 32 * 1024 * 1024;
 pub(crate) const MAX_PHOTOS: usize = 256;
+#[cfg(windows)]
+#[path = "files/apartment.rs"]
+mod apartment;
 #[path = "files/chooser.rs"]
 mod chooser;
+#[path = "files/viewer.rs"]
+pub(crate) mod viewer;
 
 #[derive(Default)]
 pub struct Sources {
@@ -89,7 +94,8 @@ pub fn payload_size(path: &Path) -> Result<usize, String> {
 fn regular(path: &Path, limit: u64) -> io::Result<(File, u64)> {
     let mut options = OpenOptions::new();
     options.read(true);
-    #[cfg(target_os = "linux")]
+    // Non-blocking, so that a named pipe chosen by mistake cannot hold the reader open.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
         use std::os::unix::fs::OpenOptionsExt;
         options.custom_flags(libc::O_CLOEXEC | libc::O_NONBLOCK);
@@ -240,7 +246,8 @@ fn recovery_path(folder: &Path, name: &str) -> Result<PathBuf, String> {
     Ok(folder.join(name))
 }
 
-/// The optional Linux file chooser runs in its own process with no secret arguments.
+/// The system's file dialog, with no secret arguments: Zenity in its own process on Linux, the
+/// shell's dialogs on Windows and AppKit's panels on macOS.
 pub fn choose(role: i32, operation: i32) -> Result<Vec<String>, String> {
     chooser::choose(role, operation)
 }
