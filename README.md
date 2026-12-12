@@ -73,3 +73,9 @@ operations are explicit and outside SPC's protection guarantees.
 
 [Audit and verification records](docs/audits/README.md) contain the build and test history.
 Line coverage has not been measured; the first measurement is due with the first release.
+
+## License
+
+Either the [MIT license](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE), at your
+option. The [third-party notices](THIRD_PARTY_NOTICES.md) list the dependencies; Slint is used under
+its royalty-free license.
