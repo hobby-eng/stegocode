@@ -248,7 +248,10 @@ export component Main inherits Window {
             if e.modifiers.control && (e.text == "m" || e.text == "M") {
                 root.menu-visible = !root.menu-visible; return accept;
             }
-            if e.modifiers.control && (e.text == "o" || e.text == "O") { root.add-files(); return accept; }
+            if e.modifiers.control && (e.text == "o" || e.text == "O") {
+                if !root.busy && root.secrets-open { root.add-files(); }
+                return accept;
+            }
             if e.modifiers.control && !root.hosted && (e.text == "q" || e.text == "Q") { root.close(); return accept; }
             if e.modifiers.control && e.text == "1" { root.depth = 0; return accept; }
             if e.modifiers.control && e.text == "2" { root.depth = 1; return accept; }
@@ -308,8 +311,8 @@ export component Main inherits Window {
                 file-menu := PopupWindow { x: file-entry.x; y: 32px; width: 260px;
                     Rectangle { background: Theme.raise; border-width: 1px; border-color: Theme.line; border-radius: 6px;
                         VerticalLayout { padding: 6px; spacing: 2px;
-                            MenuButton { text: "Add files…"; shortcut: "Ctrl+O"; clicked => { file-menu.close(); root.add-files(); } }
-                            MenuButton { text: (root.tab == 0 && root.photo-count == 1) || (root.tab == 1 && root.recovery-action != 0) ? "Choose output file…" : "Choose output folder…"; available: !root.busy; clicked => { file-menu.close(); root.choose-output(); } }
+                            MenuButton { text: "Add files…"; shortcut: "Ctrl+O"; available: !root.busy && root.secrets-open; clicked => { file-menu.close(); root.add-files(); } }
+                            MenuButton { text: (root.tab == 0 && root.photo-count == 1) || (root.tab == 1 && root.recovery-action != 0) ? "Choose output file…" : "Choose output folder…"; available: !root.busy && root.secrets-open; clicked => { file-menu.close(); root.choose-output(); } }
                             MenuButton { text: "Clear session"; available: !root.busy; clicked => { file-menu.close(); root.clear-session(); } }
                             Rule {}
                             MenuButton { text: root.hosted ? "Back to Medley" : "Exit"; shortcut: root.hosted ? "Ctrl+F5" : "Ctrl+Q"; clicked => { file-menu.close(); if root.hosted { root.close-session(); } else { root.close(); } } }
@@ -335,9 +338,9 @@ export component Main inherits Window {
                     Rectangle { background: Theme.raise; border-width: 1px; border-color: Theme.line; border-radius: 6px;
                         VerticalLayout { padding: 6px; spacing: 2px;
                             MenuButton { text: "Prepare memory…"; available: !root.busy; clicked => { tools-menu.close(); root.show-memory-preparation(); } }
-                            MenuButton { text: "Inspect selected photo…"; available: root.selected >= 0 && root.photo-count > 0; clicked => { tools-menu.close(); root.inspect-photo(); } }
-                            if root.tab == 0: MenuButton { text: "Capacity report…"; available: root.photo-count > 0; clicked => { tools-menu.close(); root.capacity-report(); } }
-                            MenuButton { text: "Full self-test…"; clicked => { tools-menu.close(); root.run-full-self-test(); } }
+                            MenuButton { text: "Inspect selected photo…"; available: !root.busy && root.secrets-open && root.selected >= 0 && root.photo-count > 0; clicked => { tools-menu.close(); root.inspect-photo(); } }
+                            if root.tab == 0: MenuButton { text: "Capacity report…"; available: !root.busy && root.secrets-open && root.photo-count > 0; clicked => { tools-menu.close(); root.capacity-report(); } }
+                            MenuButton { text: "Full self-test…"; available: !root.busy && root.protected; clicked => { tools-menu.close(); root.run-full-self-test(); } }
                         }
                     }
                 }
@@ -380,7 +383,7 @@ export component Main inherits Window {
                                 VerticalLayout { padding: 12px; spacing: 8px;
                                     HorizontalLayout { height: 28px; spacing: 8px;
                                         Heading { text: root.tab == 0 ? "Carriers" : "Input files"; horizontal-stretch: 1; }
-                                        Action { width: 112px; text: "Add files…"; clicked => { root.add-files(); } }
+                                        Action { width: 112px; text: "Add files…"; available: !root.busy && root.secrets-open; clicked => { root.add-files(); } }
                                     }
                                     Rectangle { height: 60px; background: Theme.panel2; border-radius: 6px; border-width: 1px; border-color: Theme.edge;
                                         VerticalLayout { padding: 12px; spacing: 4px;
@@ -448,11 +451,11 @@ export component Main inherits Window {
                                 HorizontalLayout { height: 48px; spacing: 12px;
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
                                         HelpLabel { text: "Record"; topic: "record-mode"; height: 16px; font-size: 11px; }
-                                        Picker { min-width: 0px; options: root.mode-options; current <=> root.mode-i; changed => { root.settings-changed(); } }
+                                        Picker { min-width: 0px; available: !root.busy; options: root.mode-options; current <=> root.mode-i; changed => { root.settings-changed(); } }
                                     }
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
                                         HelpLabel { text: "Distribution"; topic: "distribution"; height: 16px; font-size: 11px; }
-                                        Picker { min-width: 0px; options: root.photo-count >= 2 && root.photo-count <= 16 ? ["All photos", "Any k of n"] : [root.photo-count == 1 ? "Single photo" : "All photos"]; current <=> root.spread-pick;
+                                        Picker { min-width: 0px; available: !root.busy; options: root.photo-count >= 2 && root.photo-count <= 16 ? ["All photos", "Any k of n"] : [root.photo-count == 1 ? "Single photo" : "All photos"]; current <=> root.spread-pick;
                                             changed => { root.spread = self.current == 1 ? 0 : 1; if root.spread == 0 { root.threshold = Math.max(2, Math.min(root.threshold, root.photo-count)); } root.settings-changed(); }
                                         }
                                     }
@@ -465,8 +468,8 @@ export component Main inherits Window {
                                             Rectangle { horizontal-stretch: 1; }
                                         }
                                         HorizontalLayout { spacing: 6px;
-                                            Picker { min-width: 0px; options: root.model-options; current <=> root.model-i; changed => { root.settings-changed(); } }
-                                            if root.model-i == 0: NumberField { width: 44px; label: "J-UNIWARD sigma exponent"; text <=> root.sigma-text; invalid: root.invalid.sigma; edited(t) => { root.setting-edited("sigma", t); } }
+                                            Picker { min-width: 0px; available: !root.busy; options: root.model-options; current <=> root.model-i; changed => { root.settings-changed(); } }
+                                            if root.model-i == 0: NumberField { width: 44px; label: "J-UNIWARD sigma exponent"; available: !root.busy; text <=> root.sigma-text; invalid: root.invalid.sigma; edited(t) => { root.setting-edited("sigma", t); } }
                                         }
                                     }
                                     if root.depth == 0: Rectangle { width: settings-panel.field-width; }
@@ -475,20 +478,20 @@ export component Main inherits Window {
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
                                         HelpLabel { text: "Site rule"; topic: "site-rule"; height: 16px; font-size: 11px; }
                                         if root.mode-i == 1: ValueBox { height: 28px; text: "grow1"; }
-                                        if root.mode-i != 1: Picker { min-width: 0px; options: root.rule-options; current <=> root.rule-i; changed => { root.settings-changed(); } }
+                                        if root.mode-i != 1: Picker { min-width: 0px; available: !root.busy; options: root.rule-options; current <=> root.rule-i; changed => { root.settings-changed(); } }
                                     }
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
                                         HelpLabel { text: "Payload rate α"; topic: "payload-rate"; height: 16px; font-size: 11px; }
-                                        NumberField { label: "Payload rate"; text <=> root.rate-text; invalid: root.invalid.rate; edited(t) => { root.setting-edited("rate", t); } }
+                                        NumberField { label: "Payload rate"; available: !root.busy; text <=> root.rate-text; invalid: root.invalid.rate; edited(t) => { root.setting-edited("rate", t); } }
                                     }
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
                                         HelpLabel { text: "JPEG length policy"; topic: "length-policy"; height: 16px; font-size: 11px; }
-                                        Picker { min-width: 0px; options: root.length-options; current <=> root.length-i; changed => { root.settings-changed(); } }
+                                        Picker { min-width: 0px; available: !root.busy; options: root.length-options; current <=> root.length-i; changed => { root.settings-changed(); } }
                                     }
                                 }
                                 if root.spread == 0: HorizontalLayout { height: 32px; spacing: 12px;
                                     Caption { text: "Required k"; }
-                                    SpinBox { width: 100px; minimum: 2; maximum: Math.max(2, Math.min(16, root.photo-count)); value <=> root.threshold; edited => { root.settings-changed(); } }
+                                    SpinBox { width: 100px; enabled: !root.busy; minimum: 2; maximum: Math.max(2, Math.min(16, root.photo-count)); value <=> root.threshold; edited => { root.settings-changed(); } }
                                     Caption { text: "of " + root.photo-count + " photos"; }
                                     Rectangle { horizontal-stretch: 1; }
                                 }
@@ -580,9 +583,9 @@ export component Main inherits Window {
                                         Action { focused => { root.active-record = index; } text: "Clear"; height: 36px; available: root.secrets-open && !root.busy; clicked => { root.active-record = index; root.clear-password(index); } }
                                     }
                                     if root.tab == 0: Action { focused => { root.active-record = index; } text: "Generate password…"; available: root.secrets-open && !root.busy; clicked => { root.active-record = index; root.show-generator(index); } }
-                                    if index == 0: WorkFactors { focused => { root.active-record = index; } memories: root.memory-options; pim <=> root.pim-i; memory <=> root.level; changed => { root.settings-changed(); } }
-                                    if index == 1: WorkFactors { focused => { root.active-record = index; } memories: root.memory-options; pim <=> root.decoy-pim; memory <=> root.decoy-level; changed => { root.settings-changed(); } }
-                                    if root.tab == 1 && index == 0: CheckBox { changed has-focus => { if self.has-focus { root.active-record = index; } } text: root.recovery-action == 0 ? "Read behind an outer record" : "Include the secret behind the decoy"; checked <=> root.read-behind; toggled => { root.settings-changed(); } }
+                                    if index == 0: WorkFactors { focused => { root.active-record = index; } available: !root.busy; memories: root.memory-options; pim <=> root.pim-i; memory <=> root.level; changed => { root.settings-changed(); } }
+                                    if index == 1: WorkFactors { focused => { root.active-record = index; } available: !root.busy; memories: root.memory-options; pim <=> root.decoy-pim; memory <=> root.decoy-level; changed => { root.settings-changed(); } }
+                                    if root.tab == 1 && index == 0: CheckBox { changed has-focus => { if self.has-focus { root.active-record = index; } } enabled: !root.busy; text: root.recovery-action == 0 ? "Read behind an outer record" : "Include the secret behind the decoy"; checked <=> root.read-behind; toggled => { root.settings-changed(); } }
                                     if (root.tab == 0 ? (!root.has-decoy || index == 1) : (!root.read-behind || index == 1)): VerticalLayout { padding-top: 12px; padding-bottom: 4px; spacing: 12px;
                                         if root.busy: VerticalLayout { spacing: 8px;
                                             Text { text: root.operation-status; color: Theme.text; wrap: word-wrap; font-size: 12px; }

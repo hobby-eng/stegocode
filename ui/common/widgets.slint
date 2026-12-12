@@ -20,6 +20,8 @@ export component Picker inherits Rectangle {
     in property <string> label;
     in property <[string]> options;
     in-out property <int> current;
+    // False while a job runs or the choice cannot apply: the list does not open.
+    in property <bool> available: true;
     callback changed();
     callback focused();
     height: Theme.control-height;
@@ -29,15 +31,15 @@ export component Picker inherits Rectangle {
         width: root.width - 2 * Theme.control-gutter;
         height: root.height - 2 * Theme.control-gutter;
         border-radius: Theme.radius-sm;
-        background: area.pressed ? Theme.button-down : area.has-hover ? Theme.button-hover : Theme.panel2;
-        border-width: 1px; border-color: Theme.edge;
+        background: !root.available ? Theme.panel2 : area.pressed ? Theme.button-down : area.has-hover ? Theme.button-hover : Theme.panel2;
+        border-width: 1px; border-color: root.available ? Theme.edge : Theme.line;
         HorizontalLayout {
             padding-left: 10px; padding-right: 8px; spacing: 6px;
             picker-label := Text { visible: root.label != ""; horizontal-stretch: 0; text: root.label; color: Theme.muted; font-size: 11px; vertical-alignment: center; }
-            picker-value := Text { horizontal-stretch: 1; text: root.options[root.current]; color: Theme.text; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+            picker-value := Text { horizontal-stretch: 1; text: root.options[root.current]; color: root.available ? Theme.text : Theme.muted; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
             VerticalLayout { alignment: center; Image { width: 14px; height: 14px; source: @image-url("../assets/imgIconChevronDown.svg"); } }
         }
-        area := TouchArea { mouse-cursor: pointer; clicked => { root.focused(); list.show(); } }
+        area := TouchArea { enabled: root.available; mouse-cursor: root.available ? pointer : default; clicked => { root.focused(); list.show(); } }
     }
     list := PopupWindow {
         x: 0;

@@ -474,6 +474,10 @@ fn wire_photos(ui: &Main, state: &Rc<RefCell<State>>, events: &mpsc::Sender<task
             ui.set_toast(SESSION_CLOSED.into());
             return;
         }
+        if ui.get_busy() {
+            ui.set_toast("Wait for the operation before adding files.".into());
+            return;
+        }
         choose(&ui, &events, PICK_PHOTOS, 0);
         ui.set_toast("Choose photos in the window that opens; several at once work".into());
     });

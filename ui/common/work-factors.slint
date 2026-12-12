@@ -7,17 +7,18 @@ export component WorkFactors inherits Rectangle {
     in property <[string]> memories;
     in-out property <int> pim;
     in-out property <int> memory;
+    in property <bool> available: true;
     callback changed();
     callback focused();
     height: 56px;
     HorizontalLayout { spacing: 12px;
         VerticalLayout { spacing: 6px;
             HelpLabel { text: "PIM"; topic: "pim"; }
-            SpinBox { changed has-focus => { if self.has-focus { root.focused(); } } height: Theme.field-height; minimum: 0; maximum: 1023; value <=> root.pim; edited => { root.changed(); } }
+            SpinBox { changed has-focus => { if self.has-focus { root.focused(); } } enabled: root.available; height: Theme.field-height; minimum: 0; maximum: 1023; value <=> root.pim; edited => { root.changed(); } }
         }
         VerticalLayout { spacing: 6px;
             HelpLabel { text: "Memory"; topic: "memory-level"; }
-            Picker { focused => { root.focused(); } height: Theme.field-height; options: root.memories; current <=> root.memory; changed => { root.changed(); } }
+            Picker { focused => { root.focused(); } available: root.available; height: Theme.field-height; options: root.memories; current <=> root.memory; changed => { root.changed(); } }
         }
     }
 }

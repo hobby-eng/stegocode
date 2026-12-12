@@ -782,6 +782,18 @@ fn check_shortcuts(ui: &Main) {
     );
     control("m");
     assert_eq!(ui.get_menu_visible(), shown);
+    // Ctrl+O, like the menu entry and the button, waits while a job runs.
+    let added = Rc::new(std::cell::Cell::new(0));
+    let count = added.clone();
+    ui.on_add_files(move || count.set(count.get() + 1));
+    ui.set_secrets_open(true);
+    ui.set_busy(true);
+    control("o");
+    assert_eq!(added.get(), 0, "Ctrl+O waits while a job runs");
+    ui.set_busy(false);
+    control("o");
+    assert_eq!(added.get(), 1);
+    ui.set_secrets_open(false);
 }
 
 /// Before writing, every photo's notices count, not only the selected one's; after a job the

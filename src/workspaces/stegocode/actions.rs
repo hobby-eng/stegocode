@@ -78,6 +78,10 @@ pub(super) fn wire_jobs(
         if ui.get_busy() || state.pending_output.is_some() {
             return;
         }
+        if state.fields.is_none() || !state.worker_ready {
+            ui.set_toast(SESSION_CLOSED.into());
+            return;
+        }
         let operation = operation(&ui);
         if choose(&ui, &picked, 8, i32::from(operation)) {
             state.pending_output = Some((operation, state.fit_generation));
