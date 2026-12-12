@@ -365,7 +365,7 @@ fn hide(
         .files()
         .iter()
         .enumerate()
-        .map(|(index, bytes)| output_file(format!("photo-{:03}.jpg", index + 1), bytes))
+        .map(|(index, bytes)| OutputFile::new(&format!("photo-{:03}.jpg", index + 1), bytes))
         .collect::<Result<_, _>>()?;
     Ok(Outcome { report, files })
 }
@@ -397,11 +397,12 @@ fn reveal(
             );
             locking(&mut report, data.locking);
             let content = result.content();
+            // The stored name goes straight into protected pages, never an ordinary string.
             let name = match content.kind() {
-                core::Kind::Text => "message.txt".to_owned(),
-                core::Kind::File => content.name().to_owned(),
+                core::Kind::Text => "message.txt",
+                core::Kind::File => content.name(),
             };
-            let files = vec![output_file(name, content.bytes())?];
+            let files = vec![OutputFile::new(name, content.bytes())?];
             return Ok(Outcome { report, files });
         }
         Reading::Nothing => {
@@ -467,20 +468,11 @@ fn extend(
     for notice in &data.file.notices {
         let _ = writeln!(report, "{}", notice_line(*notice));
     }
-    let files = vec![output_file(
-        format!("photo-{:03}.jpg", data.set.number),
+    let files = vec![OutputFile::new(
+        &format!("photo-{:03}.jpg", data.set.number),
         extended.file(),
     )?];
     Ok(Outcome { report, files })
-}
-
-fn output_file(name: String, bytes: &[u8]) -> Result<OutputFile, String> {
-    let mut protected = crate::security::buffer(bytes.len())?;
-    protected.push(bytes).map_err(|error| error.to_string())?;
-    Ok(OutputFile {
-        name,
-        bytes: protected,
-    })
 }
 
 fn self_test(test: core::SelfTest) -> Result<Outcome, String> {

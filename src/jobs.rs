@@ -98,9 +98,25 @@ impl Inputs {
 
 /// A carrier or recovered record to be saved through the host's file broker.
 pub struct OutputFile {
-    /// A suggested leaf name. The broker still validates it before writing.
-    pub name: String,
+    /// A suggested leaf name. The broker still validates it before writing. A recovered
+    /// file's stored name is part of its record, so it stays in protected pages too.
+    pub name: Secret,
     pub bytes: Secret,
+}
+
+impl OutputFile {
+    /// Copies a name and its bytes into protected pages.
+    pub fn new(name: &str, bytes: &[u8]) -> Result<Self, String> {
+        let copy = |data: &[u8]| -> Result<Secret, String> {
+            let mut kept = crate::security::buffer(data.len())?;
+            kept.push(data).map_err(|error| error.to_string())?;
+            Ok(kept)
+        };
+        Ok(Self {
+            name: copy(name.as_bytes())?,
+            bytes: copy(bytes)?,
+        })
+    }
 }
 
 /// The public report and the protected delivery to the file broker.

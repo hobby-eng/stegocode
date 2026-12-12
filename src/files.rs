@@ -158,16 +158,9 @@ fn read_payload(path: &Path, reserved: &mut u64, budget: u64) -> Result<(Secret,
 }
 
 pub fn save(operation: u8, path: &Path, files: &[OutputFile]) -> Result<String, String> {
-    let recovered;
-    let path = if matches!(operation, 3 | 4) {
-        let [only] = files else {
-            return Err("Recovery must produce one file.".into());
-        };
-        recovered = recovery_path(path, &only.name)?;
-        &recovered
-    } else {
-        path
-    };
+    if matches!(operation, 3 | 4) {
+        return save_recovered(path, files);
+    }
     let publication = if operation == 2 && files.len() != 1 {
         publish_new_folder(path, |folder| {
             for (position, output) in files.iter().enumerate() {
@@ -195,6 +188,39 @@ pub fn save(operation: u8, path: &Path, files: &[OutputFile]) -> Result<String, 
             "The output was published, but its identity at {target} could not be confirmed."
         )),
         Err(error) => Err(error.to_string()),
+    }
+}
+
+/// A recovered file goes into the chosen folder under its stored name. That name is part of
+/// the record, so no message names it: each one says only the folder.
+fn save_recovered(folder: &Path, files: &[OutputFile]) -> Result<String, String> {
+    let [only] = files else {
+        return Err("Recovery must produce one file.".into());
+    };
+    let name = only
+        .name
+        .as_str()
+        .ok_or_else(|| "The recovered filename or destination is not valid.".to_owned())?;
+    let path = recovery_path(folder, name)?;
+    let place = displayable_os(folder.as_os_str());
+    match publish_new_file(&path, |file| file.write_all(only.bytes.as_bytes())) {
+        Ok(()) => Ok(format!("Saved the recovered file in {place}.")),
+        Err(PublishError::LeftStagingLink { .. }) => Ok(format!(
+            "Saved the recovered file in {place}. A temporary folder there could not be removed."
+        )),
+        Err(PublishError::Taken(_)) => Err(format!(
+            "A file with the recovered file's name already exists in {place}; nothing was replaced."
+        )),
+        Err(PublishError::Replaced(_)) => Err(format!(
+            "The recovered file was published in {place}, but its identity could not be confirmed."
+        )),
+        Err(PublishError::Stopped) => Err("A stop signal came; nothing was saved.".into()),
+        Err(PublishError::Io(error)) => {
+            Err(format!("Nothing was saved in {place}: {}.", error.kind()))
+        }
+        Err(_) => Err(format!(
+            "Nothing was saved in {place}; a private staged copy may remain there."
+        )),
     }
 }
 
@@ -238,10 +264,7 @@ mod tests {
         let output = || -> Result<OutputFile, String> {
             let mut bytes = crate::security::buffer(16)?;
             bytes.push(b"public JPEG").map_err(|e| e.to_string())?;
-            Ok(OutputFile {
-                name: "out.jpg".into(),
-                bytes,
-            })
+            OutputFile::new("out.jpg", bytes.as_bytes())
         };
         let path = base.join("out.jpg");
         save(2, &path, &[output()?])?;
@@ -251,13 +274,13 @@ mod tests {
         save(2, &folder, &[output()?, output()?])?;
         assert!(folder.join("photo-001.jpg").is_file());
         assert!(folder.join("photo-002.jpg").is_file());
-        let mut recovered = output()?;
-        recovered.name = "public-original.backup".into();
-        save(3, &base, &[recovered])?;
+        let recovered = OutputFile::new("public-original.backup", b"public JPEG")?;
+        let receipt = save(3, &base, &[recovered])?;
+        assert!(!receipt.contains("public-original"), "{receipt}");
         assert!(base.join("public-original.backup").is_file());
-        let mut collision = output()?;
-        collision.name = "public-original.backup".into();
-        assert!(save(4, &base, &[collision]).is_err());
+        let collision = OutputFile::new("public-original.backup", b"public JPEG")?;
+        let refusal = save(4, &base, &[collision]).err().unwrap_or_default();
+        assert!(refusal.contains("already exists") && !refusal.contains("public-original"));
         for name in [
             "../escape",
             "/escape",

@@ -172,12 +172,16 @@ fn read_response(bytes: &[u8]) -> Result<Result<Outcome, String>, WireError> {
                 .try_reserve_exact(count)
                 .map_err(|_| WireError::Allocation)?;
             for _ in 0..count {
-                let name = reader.text(FILE_NAME_MAX)?;
+                // A recovered file's stored name stays in protected pages, as its bytes do.
+                let name = reader.blob(FILE_NAME_MAX)?;
+                std::str::from_utf8(name).map_err(|_| WireError::InvalidText)?;
                 let data = reader.blob(bytes.len())?;
+                let mut kept_name = allocate(name.len())?;
+                kept_name.push(name).map_err(|_| WireError::Allocation)?;
                 let mut secret = allocate(data.len())?;
                 secret.push(data).map_err(|_| WireError::Allocation)?;
                 files.push(OutputFile {
-                    name,
+                    name: kept_name,
                     bytes: secret,
                 });
             }
@@ -501,7 +505,7 @@ mod tests {
             Ok(Outcome {
                 report: "Recovered output".into(),
                 files: vec![OutputFile {
-                    name: "public.bin".into(),
+                    name: secret(b"public.bin"),
                     bytes: secret(b"\x00public\xff"),
                 }],
             }),
@@ -510,7 +514,7 @@ mod tests {
         .unwrap();
         let response = unpack_response(frame.as_bytes()).unwrap().unwrap();
         assert_eq!(response.report, "Recovered output");
-        assert_eq!(response.files[0].name, "public.bin");
+        assert_eq!(response.files[0].name.as_bytes(), b"public.bin");
         assert_eq!(response.files[0].bytes.as_bytes(), b"\x00public\xff");
 
         let refused = pack_response(Err("Public test refusal".into()), 4096).unwrap();
