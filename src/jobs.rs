@@ -317,7 +317,13 @@ fn frame_limit(budget: u64) -> usize {
 }
 
 fn worker_options(cap: u16) -> Options {
-    let options = Options::new().limit_memory(cap);
+    let options = Options::new();
+
+    // SPC limits memory on Linux and Windows only; macOS has no such limit to ask for.
+    #[cfg(any(target_os = "linux", windows))]
+    let options = options.limit_memory(cap);
+    #[cfg(not(any(target_os = "linux", windows)))]
+    let _ = cap;
 
     #[cfg(target_os = "linux")]
     let options = options

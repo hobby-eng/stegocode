@@ -153,8 +153,9 @@ on where it applies; the tables say why any other is off. What SPC lacks is a re
 code of StegoCode's own. Where a required protection cannot be met, StegoCode refuses the operation
 and says why.
 
-Result today: on Windows and macOS the window builds and runs, takes photos by drop and dialog, and
-refuses secret entry, because SPC 0.4.1 offers no call that gives the window the protections Linux
+Result today: on Windows and macOS the program builds and starts; its window says why secret entry
+is refused and opens the settings guide and the Help pages. Photos, the file dialogs, drops and
+every job wait for secret entry, which waits for SPC to offer the window the protections Linux
 gives it. The worker's settings below are in place for the day the window's are.
 
 ### The window
@@ -168,7 +169,8 @@ gives it. The worker's settings below are in place for the day the window's are.
 | A fresh memory after the checks      | On: one `fork` before any thread                  | Not applicable: reading is kept out by access lists, not by a new address space                                     | Not applicable: reading is kept out by the signature, not by a new address space                       |
 | Root or administrator start refused  | On                                                | Off: not checked yet. SPC request                                                                                   | Off: not checked yet. SPC request                                                                      |
 | Lock limit checked before a job      | On: the soft `RLIMIT_MEMLOCK`                     | On: `lockable_bytes` reads no limit, as each buffer grows the working set; the worker refuses a page it cannot lock | On: `lockable_bytes` where a limit is set; else the worker refuses a page it cannot lock               |
-| Memory preparation                   | On: `pkexec` or `sudo` opens a new window         | Not needed: no lock limit to raise                                                                                  | Off: the window says to start StegoCode from a shell with a higher `ulimit -l`                         |
+| Memory preparation                   | On: `pkexec` or `sudo` opens a new window         | Off: hidden while secret entry is closed; Windows sets no lock limit to raise                                       | Off: hidden while secret entry is closed                                                               |
+| Continue without locked memory       | On: the person's choice, for one window           | Off: hidden while secret entry is closed                                                                            | Off: hidden while secret entry is closed                                                               |
 | No sleep while a session is open     | Off: Linux kept as it was                         | On: `KeepAwake`, a `PowerRequestSystemRequired` request                                                             | On: `KeepAwake`, a `PreventUserIdleSystemSleep` assertion                                              |
 | Stop signals wipe and end the window | Off: no cleanup path through the event loop yet   | Off: as Linux; SPC takes no `WM_ENDSESSION`, which a window gets instead. SPC request                               | Off: as Linux                                                                                          |
 | Screen capture excluded              | Off: planned for the session (below)              | Off: SPC has no `SetWindowDisplayAffinity` call. SPC request                                                        | Off: SPC has no `NSWindow.sharingType` call. SPC request                                               |
@@ -180,8 +182,8 @@ out, and puts the process in a job that refuses clipboard writes and new process
 included. On macOS its sandbox shuts the pasteboard, drops, the open and save panels and file
 writes. So the strict isolation is the Core worker's, which holds the secrets during a job and has
 no window, while drops, the clipboard and the file dialogs stay in the window under the other
-protections. Copy and paste of the profile line and photo drops work on Windows and macOS today;
-password copy and paste wait for secret entry.
+protections. On Windows and macOS the profile line's copy and paste work today; photo drops, the
+file dialogs and password copy and paste wait for secret entry.
 
 ### Secret buffers
 
@@ -197,34 +199,37 @@ password copy and paste wait for secret entry.
 
 Options (`Options`):
 
-| Option                                               | Linux | Windows                      | macOS                        |
-| ---------------------------------------------------- | ----- | ---------------------------- | ---------------------------- |
-| `refuse_file_locks`, `refuse_sendmsg`                | On    | Not offered                  | Not offered                  |
-| `signals_to_self_only`                               | On    | Not offered                  | Not offered                  |
-| `leave_terminal`                                     | On    | Not offered                  | On                           |
-| `limit_memory`                                       | On    | On                           | Not offered                  |
-| `refuse_dynamic_code`, `microsoft_signed_only`       | -     | On                           | Not offered                  |
-| `lock_all_memory`                                    | Off   | Not offered                  | Not offered                  |
-| `all_threads`, `enter_with_folders` (`FolderWrites`) | Off   | Off: a worker writes no file | Off: a worker writes no file |
+| Option                                               | Linux       | Windows                      | macOS                        |
+| ---------------------------------------------------- | ----------- | ---------------------------- | ---------------------------- |
+| `refuse_file_locks`, `refuse_sendmsg`                | On          | Not offered                  | Not offered                  |
+| `signals_to_self_only`                               | On          | Not offered                  | Not offered                  |
+| `leave_terminal`                                     | On          | Not offered                  | On                           |
+| `limit_memory`                                       | On          | On                           | Not offered                  |
+| `refuse_dynamic_code`, `microsoft_signed_only`       | Not offered | On                           | Not offered                  |
+| `lock_all_memory`                                    | Off         | Not offered                  | Not offered                  |
+| `all_threads`, `enter_with_folders` (`FolderWrites`) | Off         | Off: a worker writes no file | Off: a worker writes no file |
 
 Linux leaves `lock_all_memory` off: the strict mode locks each page a secret goes in, and locking
 the whole worker would charge every page against the lock limit.
 
 Required protections (`Protection`), each confirmed before a secret is sent:
 
-| Protection                                                      | Linux                               | Windows                                     | macOS                                                                                  |
-| --------------------------------------------------------------- | ----------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `NoCoreDumps`                                                   | Required                            | Not offered: error reports hold stacks      | Required                                                                               |
-| `NoMemoryReading`                                               | Required                            | Required: access lists and no debugger      | Required: needs a hardened-runtime signature, so an unsigned build refuses             |
-| `NoNewSockets`                                                  | Required                            | Required: AppContainer without capabilities | Required                                                                               |
-| `NoFileChanges`                                                 | Required                            | Not offered: a low label may still write    | Required                                                                               |
-| `NoNewPrograms`                                                 | Required                            | Required                                    | Required; SPC 0.4.1 reads it `Unknown` (no probe), so a worker is refused. SPC request |
-| `NoControllingTerminal`                                         | Required                            | Not offered                                 | Required                                                                               |
-| `MemoryLimited`                                                 | Required                            | Required: a job's memory limit              | Not offered                                                                            |
-| `FileLocksRefused`, `SendmsgRefused`, `SignalsToSelfOnly`       | Required                            | Not offered                                 | Not offered                                                                            |
-| `LowIntegrity`, `DynamicCodeRefused`, `MicrosoftSignedOnly`     | -                                   | Required                                    | Not offered                                                                            |
-| `SpeculationLimited`, `NoPlantedLibraries`, `DesktopRestricted` | Not required (Linux kept as it was) | Required                                    | Not offered                                                                            |
-| `EmptyNetwork`, `SignalsWithinLayer`, `MemoryLocked`            | Not required (Linux kept as it was) | Not offered                                 | Not offered                                                                            |
+| Protection                                                  | Linux                                                                                                                                                                  | Windows                                     | macOS                                                                                  |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `NoCoreDumps`                                               | Required                                                                                                                                                               | Not offered: error reports hold stacks      | Required                                                                               |
+| `NoMemoryReading`                                           | Required                                                                                                                                                               | Required: access lists and no debugger      | Required: needs a hardened-runtime signature, so an unsigned build refuses             |
+| `NoNewSockets`                                              | Required                                                                                                                                                               | Required: AppContainer without capabilities | Required                                                                               |
+| `NoFileChanges`                                             | Required                                                                                                                                                               | Not offered: a low label may still write    | Required                                                                               |
+| `NoNewPrograms`                                             | Required                                                                                                                                                               | Required                                    | Required; SPC 0.4.1 reads it `Unknown` (no probe), so a worker is refused. SPC request |
+| `NoControllingTerminal`                                     | Required                                                                                                                                                               | Not offered                                 | Required                                                                               |
+| `MemoryLimited`                                             | Required                                                                                                                                                               | Required: a job's memory limit              | Not offered                                                                            |
+| `FileLocksRefused`, `SendmsgRefused`, `SignalsToSelfOnly`   | Required                                                                                                                                                               | Not offered                                 | Not offered                                                                            |
+| `LowIntegrity`, `DynamicCodeRefused`, `MicrosoftSignedOnly` | Not offered                                                                                                                                                            | Required                                    | Not offered                                                                            |
+| `SpeculationLimited`                                        | Not required: SPC confirms it only where the kernel and the processor report the mitigations as permanent or unneeded, so requiring it would refuse a worker elsewhere | Required                                    | Not offered                                                                            |
+| `NoPlantedLibraries`, `DesktopRestricted`                   | Not offered                                                                                                                                                            | Required                                    | Not offered                                                                            |
+| `EmptyNetwork`                                              | Not required: SPC confirms it only where unprivileged user namespaces are allowed, which some distributions turn off                                                   | Not offered                                 | Not offered                                                                            |
+| `SignalsWithinLayer`                                        | Not required: it needs Landlock ABI 6 (Linux 6.12); `SignalsToSelfOnly`, required, keeps signals to the worker                                                         | Not offered                                 | Not offered                                                                            |
+| `MemoryLocked`                                              | Off: `lock_all_memory` is off (above)                                                                                                                                  | Not offered                                 | Not offered                                                                            |
 
 On Windows the worker's program and its libraries must be readable and runnable by ALL RESTRICTED
 APPLICATION PACKAGES (`S-1-15-2-2`), as files under Program Files are, and a release links the C
@@ -304,7 +309,7 @@ and tests); their windows refuse secret entry until SPC offers the protections l
 | Window           | Frameless Slint window with its own header and menus with keyboard shortcuts; three themes; Simple and Advanced. A settings dialog with help markers and the settings guide; About with the Slint credit. The same window runs inside Medley.                                                |
 | Process model    | The window reads and decodes carrier thumbnails; the launcher, file broker and media worker are absent. A fresh Core worker serves each operation. Inside Medley the window shares Medley's process (Hosted mode).                                                                           |
 | Session          | Opens at startup after admission; Close session clears and checks again. Inactivity and lock handling are not implemented.                                                                                                                                                                   |
-| Locked memory    | Required by default; the person may continue without it for one run, which the passport, a notice and every report show (`src/security.rs`, `src/workspaces/stegocode/memory.rs`).                                                                                                           |
+| Locked memory    | Required by default; the person may continue without it for one window, which the passport, a notice and the reports of hiding, recovering, capacity and adding a photo show; each new window asks again (`src/security.rs`, `src/workspaces/stegocode/memory.rs`).                          |
 
 ## Core coverage
 

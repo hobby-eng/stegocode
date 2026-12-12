@@ -56,9 +56,9 @@ missing.
 
 ## Run on macOS
 
-The same commands build StegoCode on macOS; CI builds it, lints it and runs its tests there. The
-window has not yet been tried by hand on macOS. Secret entry stays closed on macOS for now, for the
-same reasons as on Windows.
+The same commands build StegoCode on macOS; CI builds it, lints it and runs its tests there on Apple
+silicon (GitHub's `macos-latest`); Intel Macs are not checked. The window has not yet been tried by
+hand on macOS. Secret entry stays closed on macOS for now, for the same reasons as on Windows.
 
 ## Hiding and recovery
 
@@ -139,7 +139,8 @@ does not reserve RAM.
 
 The same dialog also offers **Continue without locked memory**, which asks for no password. Secrets
 and the key stretch's memory then need not be locked in RAM; every other protection stays on, and
-the window and every report say that locked memory is off. The choice lasts until StegoCode closes.
+the window and the reports of hiding, recovering, capacity and adding a photo say that locked memory
+is off. The choice lasts until the window closes; the next window asks again, also inside Medley.
 The [settings guide](docs/SETTINGS.md#locked-memory) says what it loses and how an administrator can
 raise the limit once for good, so that StegoCode starts without asking.
 
