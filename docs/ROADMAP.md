@@ -69,6 +69,9 @@ Acceptance: test every close path, cancellation and publication.
 - [ ] AppImage: pinned runtime, bundled dependencies, reproducible payload and signatures.
 - [ ] Windows executable and macOS application bundle: native IPC, input, protection, cleanup,
       signing and packaging tests.
+- [ ] Interface translations: English source plus German, Chinese, Russian, French, Italian and
+      Spanish through Slint's bundled catalogs (build.rs with slint-build); parked work in
+      tmp/stegocode-i18n-wip; the hosted window takes the language from Appearance.
 - [ ] Flatpak and Snap packages for Linux, each designed for its sandbox before release (see below).
 
 Inside a Flatpak or Snap sandbox the program cannot do what it does on the host today:
