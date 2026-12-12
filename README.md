@@ -85,9 +85,10 @@ dialog opened. The profile line copies every writing setting as one line of text
 back; it holds no passwords or work factors.
 
 A round **?** beside a setting explains it in a few lines and links to the
-[settings guide](docs/SETTINGS.md), which opens with the desktop's own viewer. The guide is found
-beside the program, in a `docs` folder next to it or one level up, or in the source tree it was
-built from.
+[settings guide](docs/SETTINGS.md), which opens with the desktop's own viewer. StegoCode looks for
+`docs/SETTINGS.md` beside the program or one folder up, then for
+`share/doc/stegocode/SETTINGS.md` one folder up; it says so when the guide is not there. Only a
+debug build also looks in the source tree it was built from.
 
 **Tools → Full self-test** runs every check of the core in a fresh worker and lists each result,
 with a report to copy. **Help** lists the keyboard shortcuts and shows **About StegoCode** with the

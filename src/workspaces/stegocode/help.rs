@@ -15,6 +15,8 @@ pub(super) struct Topic {
 
 /// The guide, where a release or this repository keeps it.
 const GUIDE: &str = "docs/SETTINGS.md";
+/// The guide in an installed documentation folder, one folder up from the program.
+const INSTALLED_GUIDE: &str = "share/doc/stegocode/SETTINGS.md";
 /// The key the Help menu and F1 use for the guide as a whole.
 const GUIDE_TOP: &str = "guide";
 
@@ -201,22 +203,50 @@ fn entry(key: &str) -> HelpEntry {
         })
 }
 
-/// The guide beside the program, then in the tree it was built from.
-fn guide_path() -> Option<PathBuf> {
-    let program = std::env::current_exe().ok();
-    let beside = program
-        .as_deref()
-        .and_then(Path::parent)
-        .map(Path::to_path_buf);
+/// Where the guide may lie for the program at `program`: in a `docs` folder beside it or one
+/// folder up, or in the installed documentation folder. Only a debug build also looks in the
+/// tree it was built from, so a release carries no path of the build machine.
+fn guide_places(program: &Path) -> Vec<PathBuf> {
     let mut places = Vec::new();
-    if let Some(folder) = beside {
+    if let Some(folder) = program.parent() {
         places.push(folder.join(GUIDE));
         if let Some(parent) = folder.parent() {
             places.push(parent.join(GUIDE));
+            places.push(parent.join(INSTALLED_GUIDE));
         }
     }
+    #[cfg(debug_assertions)]
     places.push(Path::new(env!("CARGO_MANIFEST_DIR")).join(GUIDE));
-    places.into_iter().find(|path| path.is_file())
+    places
+}
+
+fn guide_path() -> Option<PathBuf> {
+    let program = std::env::current_exe().ok()?;
+    guide_places(&program)
+        .into_iter()
+        .find(|path| path.is_file())
+}
+
+/// A `file://` URL of an absolute path. Every byte but letters, digits, `-._~` and `/` is
+/// percent-encoded, so a `#`, `?` or `%` in a folder name stays part of the path.
+fn file_url(path: &Path) -> Option<String> {
+    use std::fmt::Write as _;
+    if !path.is_absolute() {
+        return None;
+    }
+    #[cfg(unix)]
+    let bytes = std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str());
+    #[cfg(not(unix))]
+    let bytes = path.to_str()?.as_bytes();
+    let mut url = String::from("file://");
+    for &byte in bytes {
+        if byte.is_ascii_alphanumeric() || b"-._~/".contains(&byte) {
+            url.push(char::from(byte));
+        } else {
+            let _ = write!(url, "%{byte:02X}");
+        }
+    }
+    Some(url)
 }
 
 /// Opens the guide at a topic's heading with the desktop's own viewer; the key `guide` opens
@@ -230,19 +260,16 @@ fn open_guide(ui: &Main, key: &str) {
         };
         Some(anchor(topic.heading))
     };
-    let Some(path) = guide_path() else {
+    let Some(plain) = guide_path().as_deref().and_then(file_url) else {
         ui.set_toast(
-            "The settings guide (docs/SETTINGS.md) is not installed beside StegoCode.".into(),
+            "The settings guide is not installed: StegoCode looks for docs/SETTINGS.md beside the program."
+                .into(),
         );
         return;
     };
-    let mut plain = std::ffi::OsString::from("file://");
-    plain.push(path.as_os_str());
     let mut attempts = Vec::new();
     if let Some(heading) = heading {
-        let mut target = plain.clone();
-        target.push(format!("#{heading}"));
-        attempts.push(target);
+        attempts.push(format!("{plain}#{heading}"));
     }
     attempts.push(plain);
     let weak = ui.as_weak();
@@ -313,6 +340,30 @@ mod tests {
             anchor("J-UNIWARD sigma exponent"),
             "j-uniward-sigma-exponent"
         );
+    }
+
+    #[test]
+    fn the_guide_url_keeps_every_byte_of_its_path() {
+        assert_eq!(
+            file_url(Path::new("/home/public/My Apps#1/100%/docs/SETTINGS.md")).as_deref(),
+            Some("file:///home/public/My%20Apps%231/100%25/docs/SETTINGS.md")
+        );
+        assert_eq!(
+            file_url(Path::new("/opt/\u{e9}t\u{e9}?/SETTINGS.md")).as_deref(),
+            Some("file:///opt/%C3%A9t%C3%A9%3F/SETTINGS.md")
+        );
+        assert!(file_url(Path::new("docs/SETTINGS.md")).is_none());
+        let places = guide_places(Path::new("/opt/stegocode/bin/StegoCode"));
+        assert_eq!(
+            places[..3],
+            [
+                PathBuf::from("/opt/stegocode/bin/docs/SETTINGS.md"),
+                PathBuf::from("/opt/stegocode/docs/SETTINGS.md"),
+                PathBuf::from("/opt/stegocode/share/doc/stegocode/SETTINGS.md"),
+            ]
+        );
+        // The build tree is a debug build's last resort; a release never names it.
+        assert_eq!(places.len(), if cfg!(debug_assertions) { 4 } else { 3 });
     }
 
     #[test]
