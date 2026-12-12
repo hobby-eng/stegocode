@@ -33,9 +33,11 @@ export component Main inherits Window {
     in property <bool> memory-preparing;
     property <int> preparation-mib: 1024;
     callback prepare-memory(int);
-    // The person may go on without locked memory for this run; never the default.
+    // The person may go on without locked memory for this window; never the default.
     in property <bool> memory-unlocked;
     in property <string> unlocked-warning;
+    // Linux only: secret entry, and with it these choices, is closed on Windows and macOS today.
+    in property <bool> memory-choice-offered;
     callback continue-without-lock();
     // Help → Report a bug… and Check for updates…: the page, what it sends and its address.
     in-out property <int> link-kind;
@@ -356,7 +358,7 @@ export component Main inherits Window {
                 tools-menu := PopupWindow { x: tools-entry.x; y: 32px; width: 240px;
                     Rectangle { background: Theme.raise; border-width: 1px; border-color: Theme.line; border-radius: 6px;
                         VerticalLayout { padding: 6px; spacing: 2px;
-                            MenuButton { text: "Prepare memory…"; available: !root.busy; clicked => { tools-menu.close(); root.show-memory-preparation(); } }
+                            if root.memory-choice-offered: MenuButton { text: "Prepare memory…"; available: !root.busy; clicked => { tools-menu.close(); root.show-memory-preparation(); } }
                             MenuButton { text: "Inspect selected photo…"; available: !root.busy && root.secrets-open && root.selected >= 0 && root.photo-count > 0; clicked => { tools-menu.close(); root.inspect-photo(); } }
                             if root.tab == 0: MenuButton { text: "Capacity report…"; available: !root.busy && root.secrets-open && root.photo-count > 0; clicked => { tools-menu.close(); root.capacity-report(); } }
                             MenuButton { text: "Full self-test…"; available: !root.busy && root.protected; clicked => { tools-menu.close(); root.run-full-self-test(); } }
@@ -625,7 +627,7 @@ export component Main inherits Window {
                             }
                             Text { text: root.toast; color: Theme.soft; wrap: word-wrap; font-size: 11px; }
                             if !root.protected: Text { text: root.protection; color: Theme.bad; wrap: word-wrap; font-size: 11px; }
-                            if root.memory-unlocked: Text { text: "Locked memory is off for this run, by your choice."; color: Theme.warn; wrap: word-wrap; font-size: 11px; }
+                            if root.memory-unlocked: Text { text: "Locked memory is off for this window, by your choice."; color: Theme.warn; wrap: word-wrap; font-size: 11px; }
                         }
                     }
                 }
@@ -743,13 +745,13 @@ export component Main inherits Window {
                 Text { text: "Opens StegoCode with the requested memory limit. System authorization is requested only if needed. SPC protection checks remain required; system settings stay unchanged."; color: Theme.soft; wrap: word-wrap; }
                 Text { text: "This window closes automatically after StegoCode is ready. If authorization or startup fails, this window stays open. Photos and passwords are not transferred."; color: Theme.soft; wrap: word-wrap; }
                 Text { text: root.memory-result; color: Theme.text; wrap: word-wrap; }
-                Rule {}
-                HelpLabel { text: "Or continue without locked memory"; topic: "locked-memory"; }
-                Text { text: root.unlocked-warning; color: Theme.soft; wrap: word-wrap; }
+                if root.memory-choice-offered: Rule {}
+                if root.memory-choice-offered: HelpLabel { text: "Or continue without locked memory"; topic: "locked-memory"; }
+                if root.memory-choice-offered: Text { text: root.unlocked-warning; color: Theme.soft; wrap: word-wrap; }
                 HorizontalLayout { spacing: 12px;
                     Action { text: "Close"; available: !root.memory-preparing; clicked => { root.hide-memory-preparation(); } }
-                    Action { text: "Continue without locked memory"; available: !root.memory-preparing && !root.busy; clicked => { root.continue-without-lock(); } }
-                    Action { text: "Continue to StegoCode"; primary: true; available: !root.memory-preparing && !root.busy; clicked => { root.prepare-memory(root.preparation-mib); } }
+                    if root.memory-choice-offered: Action { text: "Continue without locked memory"; available: !root.memory-preparing && !root.busy; clicked => { root.continue-without-lock(); } }
+                    if root.memory-choice-offered: Action { text: "Continue to StegoCode"; primary: true; available: !root.memory-preparing && !root.busy; clicked => { root.prepare-memory(root.preparation-mib); } }
                 }
             }
         }

@@ -8,10 +8,11 @@ enum Event {
 pub(super) fn wire(ui: &Main, state: &Rc<RefCell<State>>) -> Timer {
     ui.set_memory_limits(crate::security::memory::limits_text().into());
     ui.set_unlocked_warning(unlocked_warning().into());
+    ui.set_memory_choice_offered(CHOICE_OFFERED);
     let (weak, choosing) = (ui.as_weak(), state.clone());
     ui.on_continue_without_lock(move || {
         let Some(ui) = weak.upgrade() else { return };
-        if ui.get_memory_preparing() || ui.get_busy() {
+        if !CHOICE_OFFERED || ui.get_memory_preparing() || ui.get_busy() {
             return;
         }
         go_on_without_lock(&ui, &mut choosing.borrow_mut());
@@ -66,8 +67,8 @@ pub(super) fn wire(ui: &Main, state: &Rc<RefCell<State>>) -> Timer {
     timer
 }
 
-/// The person's choice for this run: from now on secrets need every guarantee but the lock, and
-/// no password is asked. The window says so until it closes; the next start asks again.
+/// The person's choice for this window: from now on secrets need every guarantee but the lock,
+/// and no password is asked. The window says so until it closes; the next window asks again.
 pub(super) fn go_on_without_lock(ui: &Main, state: &mut State) {
     crate::security::go_on_without_lock();
     ui.invoke_hide_memory_preparation();
@@ -78,29 +79,25 @@ pub(super) fn go_on_without_lock(ui: &Main, state: &mut State) {
     refresh(ui, state, false);
 }
 
+/// Where the memory choices are offered: Linux, the one system whose startup checks open secret
+/// entry today. On Windows and macOS `security::enter` refuses, so there is nothing to choose.
+pub(super) const CHOICE_OFFERED: bool = cfg!(target_os = "linux");
+
 /// What going on without locked memory loses and what still holds, from the protections the
-/// startup checks confirm on this system.
+/// Linux startup checks confirm; empty where the choice is not offered.
 pub(super) fn unlocked_warning() -> String {
+    if !CHOICE_OFFERED {
+        return String::new();
+    }
     let stretch = presentation::memory_label(stego_core::WorkFactor::default().memory_kib());
-    let (still, lost) = if cfg!(target_os = "linux") {
-        (
-            "the no-swap scope, core dumps off, no reading by other programs, the startup trace \
-             check, a fresh isolated worker for each job and wiping after use",
-            "locking as a second barrier should swap ever be allowed, and secrets beyond the \
-             limit lie in ordinary pages, not Linux's secret memory",
-        )
-    } else {
-        (
-            "every protection the startup checks confirmed, a fresh isolated worker for each job \
-             and wiping after use",
-            "locking, which keeps secrets out of swap",
-        )
-    };
     format!(
         "No password is asked. Secrets and the key stretch's memory ({stretch} at the default \
          level, more above it) then need not be locked in RAM; StegoCode still locks what the \
-         current limit allows. Still on: {still}. Lost: {lost}. Hibernation saves locked memory \
-         too, so it does not change. Higher memory levels can run. This lasts until StegoCode \
-         closes."
+         current limit allows. Still on: the no-swap scope, core dumps off, no reading by other \
+         programs, the startup trace check, a fresh isolated worker for each job and wiping \
+         after use. Lost: locking as a second barrier should swap ever be allowed, and secrets \
+         beyond the limit lie in ordinary pages, not Linux's secret memory. Hibernation saves \
+         locked memory too, so it does not change. Higher memory levels can run. This lasts \
+         until this window closes."
     )
 }

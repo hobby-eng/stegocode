@@ -197,6 +197,8 @@ pub(crate) fn create(
     paths: Vec<PathBuf>,
     prepared: bool,
 ) -> Result<Workspace, slint::PlatformError> {
+    // A new window asks for locked memory again; no secret exists yet.
+    crate::security::require_lock();
     let ui = Main::new()?;
     set_options(&ui);
     set_about(&ui);
@@ -783,7 +785,7 @@ fn protected_text(locked: bool) -> &'static str {
     if locked {
         "Window: no swap · no dumps · startup untraced. Worker checks passed; strict memory is checked per operation."
     } else {
-        "Window: no swap · no dumps · startup untraced. Worker checks passed; strict memory is checked per operation without locked memory, off by your choice for this run."
+        "Window: no swap · no dumps · startup untraced. Worker checks passed; strict memory is checked per operation without locked memory, off by your choice for this window."
     }
 }
 

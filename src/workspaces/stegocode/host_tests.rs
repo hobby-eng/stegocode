@@ -309,3 +309,42 @@ fn actions_that_cannot_run_are_refused_by_their_handlers() -> Result<(), Box<dyn
     ui.set_busy(false);
     Ok(())
 }
+
+/// Inside a host the window opens again in the same process; each new window asks for locked
+/// memory again, whatever the one before chose. The choice is process-wide, so the check runs in
+/// a child of the test binary.
+#[test]
+fn a_window_opened_again_asks_for_locked_memory_again() -> Result<(), Box<dyn std::error::Error>> {
+    const CHILD: &str = "STEGOCODE_HOSTED_LOCK_AGAIN";
+    const NAME: &str =
+        "workspaces::stegocode::host_tests::a_window_opened_again_asks_for_locked_memory_again";
+    if std::env::var_os(CHILD).is_none() {
+        let status = std::process::Command::new(std::env::current_exe()?)
+            .args(["--exact", NAME, "--test-threads=1"])
+            .env(CHILD, "1")
+            .status()?;
+        assert!(status.success());
+        return Ok(());
+    }
+    slint::platform::set_platform(Box::new(Windows))?;
+    let viewer = Viewer::new()?;
+    viewer.show()?;
+    let mut desktop = Desktop {
+        protection: Err("Test admission refused".into()),
+        paths: Vec::new(),
+        prepared: false,
+    };
+    let appearance = Appearance {
+        theme: 1,
+        advanced: false,
+        menu_visible: true,
+    };
+    let first = desktop.open(viewer.window(), appearance, |_| Ok(()))?;
+    crate::security::go_on_without_lock();
+    drop(first);
+    assert!(!crate::security::lock_required());
+    let second = desktop.open(viewer.window(), appearance, |_| Ok(()))?;
+    assert!(crate::security::lock_required());
+    assert!(!second.ui.get_memory_unlocked());
+    Ok(())
+}

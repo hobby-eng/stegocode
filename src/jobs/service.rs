@@ -83,7 +83,7 @@ impl Service {
             return Err("The worker already owns an operation.".into());
         }
         let request = wire::unpack_request(bytes)?;
-        // The person's choice for this run, before the request's secrets are copied. The worker
+        // The person's choice for this window, before the request's secrets are copied. The worker
         // serves this one job and ends.
         if request.job.without_lock {
             crate::security::go_on_without_lock();

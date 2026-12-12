@@ -61,7 +61,7 @@ pub struct Job {
     pub memory: u8,
     pub decoy_memory: u8,
     pub strict: bool,
-    /// The person chose to go on without locked memory for this run; every other guarantee holds.
+    /// The person chose to go on without locked memory for this window; every other guarantee holds.
     pub without_lock: bool,
     pub use_decoy: bool,
     pub behind: bool,

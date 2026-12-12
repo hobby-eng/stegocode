@@ -38,8 +38,8 @@ const WINDOW_UNPROTECTED: &str = "On Windows StegoCode cannot yet keep this wind
 const WINDOW_UNPROTECTED: &str =
     "Secret entry requires a verified Linux desktop in this prototype.";
 
-/// Whether this process requires a secret's pages to be locked: yes, until the person chooses to
-/// go on without for this run, or a worker's request carries that choice. No file keeps it.
+/// Whether this process requires a secret's pages to be locked: yes, until the person chooses to go
+/// on without for this window, or a worker's request carries that choice. No file keeps it.
 static LOCK_REQUIRED: AtomicBool = AtomicBool::new(true);
 
 /// Bytes of the protected stack that strict work runs on.
@@ -53,9 +53,16 @@ pub fn lock_required() -> bool {
     LOCK_REQUIRED.load(Ordering::Relaxed)
 }
 
-/// From now until the process ends, a secret's pages need every guarantee but the lock.
+/// From now until the window closes (`require_lock`), a secret's pages need every guarantee but
+/// the lock; in a worker, for its one job.
 pub fn go_on_without_lock() {
     LOCK_REQUIRED.store(false, Ordering::Relaxed);
+}
+
+/// Locked memory is required again: each new window starts so, also inside a host such as Medley,
+/// which opens the window again in the same process.
+pub fn require_lock() {
+    LOCK_REQUIRED.store(true, Ordering::Relaxed);
 }
 
 /// The early check of the lock limit before work with a key stretch of `memory_kib`; none once
@@ -129,6 +136,41 @@ fn out_of_dumps(value: &Secret) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// SPC's strict work without the lock still requires every other guarantee, also in the
+    /// strict work nested in it, as stego-core's jobs run. Going without the lock is
+    /// process-wide, so the check runs in a child of the test binary.
+    #[test]
+    fn strict_work_without_the_lock_keeps_every_other_guarantee() -> Result<(), String> {
+        const CHILD: &str = "STEGOCODE_STRICT_WITHOUT_LOCK";
+        const NAME: &str =
+            "security::tests::strict_work_without_the_lock_keeps_every_other_guarantee";
+        if std::env::var_os(CHILD).is_none() {
+            let program = std::env::current_exe().map_err(|e| e.to_string())?;
+            let status = std::process::Command::new(program)
+                .args(["--exact", NAME, "--test-threads=1"])
+                .env(CHILD, "1")
+                .status()
+                .map_err(|e| e.to_string())?;
+            assert!(status.success());
+            return Ok(());
+        }
+        let required = || {
+            let nested = secret_protection_core::strict(&[], 1 << 16, || {
+                secret_protection_core::strict_required()
+            });
+            (secret_protection_core::strict_required(), nested.ok())
+        };
+        assert_eq!(strict(required)?.0, guarantees(true));
+        go_on_without_lock();
+        let (own, nested) = strict(required)?;
+        assert_eq!(own, guarantees(false));
+        assert_eq!(nested.as_deref(), Some(guarantees(false)));
+        assert!(buffer(64).is_ok_and(|secret| secret.is_out_of_children()));
+        require_lock();
+        assert!(lock_required());
+        Ok(())
+    }
 
     #[test]
     fn locked_memory_is_required_unless_the_person_chose_otherwise() {

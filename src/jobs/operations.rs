@@ -311,6 +311,7 @@ pub(super) fn fit_report(result: &Fit) -> String {
         let _ = writeln!(report, "  {result}");
     }
     let _ = writeln!(report, "Photos the set can lose: {}", result.may_lose);
+    lock_choice(&mut report);
     report
 }
 
@@ -474,6 +475,7 @@ fn extend(
         membership_lines(&mut report, "Secret behind the decoy", behind);
     }
     file_lines(&mut report, "New photo", &data.file);
+    lock_choice(&mut report);
     let files = vec![OutputFile::new(
         &format!("photo-{:03}.jpg", data.set.number),
         extended.file(),
@@ -580,6 +582,16 @@ fn locking(report: &mut String, status: Locking) {
     }
 }
 
+/// The memory line of a report whose job gives no memory checks of its own: it says so where
+/// the person went on without locked memory.
+fn lock_choice(report: &mut String) {
+    if !crate::security::lock_required() {
+        let _ = writeln!(
+            report,
+            "Core memory checks: locked memory off by your choice for this window."
+        );
+    }
+}
 /// The report's line on memory; it names a run without locked memory first.
 fn memory_checks(status: Locking, locked: bool) -> String {
     format!(
@@ -587,7 +599,7 @@ fn memory_checks(status: Locking, locked: bool) -> String {
         if locked {
             ""
         } else {
-            "locked memory off by your choice for this run · "
+            "locked memory off by your choice for this window · "
         },
         yes_no(status.secrets),
         yes_no(status.stretch),
@@ -776,7 +788,7 @@ mod tests {
         );
         assert_eq!(
             memory_checks(status, false),
-            "Core memory checks: locked memory off by your choice for this run · secrets locked yes · KDF workspace locked no · core dumps disabled yes."
+            "Core memory checks: locked memory off by your choice for this window · secrets locked yes · KDF workspace locked no · core dumps disabled yes."
         );
     }
 

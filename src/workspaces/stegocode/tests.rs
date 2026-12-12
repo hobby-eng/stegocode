@@ -916,32 +916,50 @@ fn going_on_without_locked_memory_reaches_the_jobs_and_the_passport()
         Rc::new(RefCell::new(String::new())),
     )))?;
     let ui = Main::new()?;
-    let mut state = State {
+    let state = Rc::new(RefCell::new(State {
         worker_ready: true,
         ..Default::default()
-    };
-    show_protection(&ui, &state);
+    }));
+    let _timer = memory::wire(&ui, &state);
+    show_protection(&ui, &state.borrow());
     assert!(crate::security::lock_required());
     assert!(!ui.get_memory_unlocked());
-    assert!(!actions::job_of(&ui, &state, 2).without_lock);
+    assert!(!actions::job_of(&ui, &state.borrow(), 2).without_lock);
     assert!(!ui.get_protection().contains("off by your choice"));
+    assert_eq!(ui.get_memory_choice_offered(), memory::CHOICE_OFFERED);
+    if !memory::CHOICE_OFFERED {
+        // Windows and macOS: secret entry is closed, so the window offers no choice.
+        assert!(memory::unlocked_warning().is_empty());
+        ui.invoke_continue_without_lock();
+        assert!(crate::security::lock_required());
+        return Ok(());
+    }
     let warning = memory::unlocked_warning();
     for part in [
         "No password is asked",
         "Still on:",
         "Lost:",
-        "until StegoCode closes",
+        "until this window closes",
     ] {
         assert!(warning.contains(part), "{part}");
     }
+    // Neither a running job nor a memory preparation lets the choice through.
+    ui.set_busy(true);
+    ui.invoke_continue_without_lock();
+    assert!(crate::security::lock_required());
+    ui.set_busy(false);
+    ui.set_memory_preparing(true);
+    ui.invoke_continue_without_lock();
+    assert!(crate::security::lock_required());
+    ui.set_memory_preparing(false);
 
-    memory::go_on_without_lock(&ui, &mut state);
+    ui.invoke_continue_without_lock();
     assert!(!crate::security::lock_required());
     assert!(ui.get_memory_unlocked());
-    assert!(actions::job_of(&ui, &state, 2).without_lock);
+    assert!(actions::job_of(&ui, &state.borrow(), 2).without_lock);
     assert!(
         ui.get_protection()
-            .contains("without locked memory, off by your choice for this run")
+            .contains("without locked memory, off by your choice for this window")
     );
     let deepest = stego_core::WorkFactor::new(0, stego_core::WorkFactor::MAX_MEMORY_LEVEL)?;
     assert!(crate::security::check_locked_memory(deepest.memory_kib()).is_ok());
