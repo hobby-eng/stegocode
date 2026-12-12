@@ -515,6 +515,11 @@ export component Main inherits Window {
                                     if root.recovery-action > 0: VerticalLayout {
                                         spacing: 8px;
                                         Action { text: root.additional-name == "" ? "Choose a new JPEG…" : root.additional-name; available: !root.busy; clicked => { root.pick-additional(); } }
+                                        // The new photo is written with these settings; mode and distribution come from the set.
+                                        HorizontalLayout { spacing: 8px;
+                                            Caption { text: "Method: " + root.profile-text; horizontal-stretch: 1; }
+                                            Action { width: 120px; text: "All settings…"; available: !root.busy; clicked => { root.open-settings(); } }
+                                        }
                                         if root.recovery-action == 2: HorizontalLayout { spacing: 8px;
                                             Caption { text: "Part number (1–" + root.part-limit + ")"; }
                                             SpinBox { height: 28px; minimum: 1; maximum: root.part-limit; value <=> root.part-number; enabled: !root.busy; edited => { root.settings-changed(); } }
@@ -738,6 +743,7 @@ export component Main inherits Window {
         y: Math.max(20px, (root.height - Math.min(root.height - 40px, settings-dialog.natural-height)) / 2);
         settings-dialog := SettingsDialog { width: parent.width; height: parent.height;
             depth: root.depth;
+            intro: root.tab == 1 ? "Adding or replacing a photo uses the cost model, site rule, rate, cost tuning, length policy and threads below. Its mode and distribution come from the set." : "";
             mode-options: root.mode-options; distribution-options: root.distribution-options; model-options: root.model-options;
             rule-options: root.rule-options; length-options: root.length-options; thread-options: root.thread-options; memory-options: root.memory-options;
             mode-i <=> root.mode-i; distribution-i <=> root.distribution-i; model-i <=> root.model-i; rule-i <=> root.rule-i;

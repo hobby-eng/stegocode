@@ -686,11 +686,14 @@ fn refresh(ui: &Main, state: &mut State, rooms: bool) {
         sizing::schedule(ui, state);
     }
     let (method, profile) = passport::method(&settings, ui.get_has_decoy());
-    ui.set_method_cells(ModelRc::new(VecModel::from(if ui.get_tab() == 0 {
-        method
-    } else {
-        passport::recovery_method()
-    })));
+    // Adding or replacing a photo writes with these settings, so the passport shows them.
+    ui.set_method_cells(ModelRc::new(VecModel::from(
+        if ui.get_tab() == 0 || ui.get_recovery_action() != 0 {
+            method
+        } else {
+            passport::recovery_method()
+        },
+    )));
     ui.set_profile_text(profile.into());
     let protection = ui.get_protection().to_string();
     ui.set_key_cells(ModelRc::new(VecModel::from(passport::keys(

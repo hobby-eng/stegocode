@@ -38,6 +38,8 @@ component Section inherits Text {
 
 export component SettingsDialog inherits Rectangle {
     in property <int> depth;
+    // A line under the title, when the dialog opens for a particular job.
+    in property <string> intro;
     in property <[string]> mode-options;
     in property <[string]> distribution-options;
     in property <[string]> model-options;
@@ -99,6 +101,7 @@ export component SettingsDialog inherits Rectangle {
                 horizontal-scrollbar-policy: always-off;
                 content-width: self.visible-width;
                 body := VerticalLayout { padding-left: 20px; padding-right: 20px; padding-bottom: 8px; spacing: 10px; alignment: start;
+                    if root.intro != "": Text { text: root.intro; color: Theme.soft; font-size: 12px; wrap: word-wrap; }
                     Section { text: "Record and distribution"; height: 22px; }
                     HorizontalLayout { spacing: 16px;
                         Field { width: root.column; label: "Record mode"; topic: "record-mode";

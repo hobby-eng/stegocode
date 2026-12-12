@@ -98,6 +98,7 @@ fn asynchronous_results_and_destination_keep_the_current_state()
     check_profile(&ui, &clipboard)?;
     check_full_self_test(&ui);
     check_reports(&ui);
+    check_recover_method(&ui);
     passwords::check_editing(&ui, &clipboard)?;
     protected_editor::check_editing(&ui, &clipboard)?;
     let layout_output = std::env::var_os("STEGOCODE_LAYOUT_OUTPUT").map(PathBuf::from);
@@ -827,5 +828,26 @@ fn check_reports(ui: &Main) {
         assert_eq!(ui.get_toast(), report.lines().last().unwrap_or_default());
         ui.invoke_hide_report();
     }
+    ui.set_tab(0);
+}
+
+/// Adding or replacing a photo writes with the method settings, so the Recover tab shows them.
+fn check_recover_method(ui: &Main) {
+    use slint::Model;
+    let mut state = State::default();
+    let first = |ui: &Main| {
+        ui.get_method_cells()
+            .row_data(0)
+            .map(|cell| cell.value.to_string())
+            .unwrap_or_default()
+    };
+    ui.set_tab(1);
+    ui.set_recovery_action(0);
+    refresh(ui, &mut state, false);
+    assert_eq!(first(ui), "N/A");
+    ui.set_recovery_action(1);
+    refresh(ui, &mut state, false);
+    assert_ne!(first(ui), "N/A");
+    ui.set_recovery_action(0);
     ui.set_tab(0);
 }
