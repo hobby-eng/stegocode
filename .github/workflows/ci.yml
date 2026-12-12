@@ -34,14 +34,20 @@ jobs:
       - name: Install the pinned Rust toolchain
         run: rustup show
       - name: Check the formatting
-        run: cargo fmt --check
+        run: cargo fmt --all --check
       - name: Lint
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Run the tests
         if: runner.os != 'macOS'
-        run: cargo test --locked
+        run: cargo test --locked --workspace
       # Apple's systems keep no single page out of a dump, so secret buffers there need a
       # process whose crash writes none: both core limits 0.
       - name: Run the tests with core dumps off
         if: runner.os == 'macOS'
-        run: ulimit -S -c 0 && ulimit -H -c 0 && cargo test --locked
+        run: ulimit -S -c 0 && ulimit -H -c 0 && cargo test --locked --workspace
+      # docs/FEATURES.md, the settings index and the core coverage table are written from
+      # src/features.rs, and every titled control of the window must have its entry there. Once,
+      # on Linux, as the documents do not depend on the system.
+      - name: Check the feature guide against the code
+        if: runner.os == 'Linux'
+        run: cargo xtask features --check

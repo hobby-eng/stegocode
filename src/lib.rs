@@ -2,6 +2,7 @@
 //! Desktop::start before starting a toolkit, thread or file reader. Worker entry and the
 //! memory-preparation handoff always use the executable that started this process.
 
+mod features;
 mod files;
 mod jobs;
 mod security;

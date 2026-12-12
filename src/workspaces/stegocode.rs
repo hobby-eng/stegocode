@@ -46,8 +46,8 @@ use photos::{Answer, Facts};
 
 slint::slint! {
     #[edition = "1.19"]
-    import { Main, PhotoRow, Cell, NoticeRow, SettingsCheck, Help, HelpEntry, CheckRow, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition } from "../../ui/app.slint";
-    export { Main, PhotoRow, Cell, NoticeRow, SettingsCheck, Help, HelpEntry, CheckRow, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition }
+    import { Main, PhotoRow, Cell, NoticeRow, SettingsCheck, Help, HelpEntry, CheckRow, KeyRow, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition } from "../../ui/app.slint";
+    export { Main, PhotoRow, Cell, NoticeRow, SettingsCheck, Help, HelpEntry, CheckRow, KeyRow, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition }
 }
 
 /// File choices: photos to add, a new output.
@@ -157,6 +157,7 @@ impl Workspace {
     ) -> Result<(), slint::PlatformError> {
         let ui = &self.ui;
         ui.set_hosted(true);
+        show_keys(ui, true);
         ui.global::<Theme>().set_v(appearance.theme);
         ui.set_depth(i32::from(appearance.advanced));
         ui.set_menu_visible(appearance.menu_visible);
@@ -199,6 +200,7 @@ pub(crate) fn create(
     let ui = Main::new()?;
     set_options(&ui);
     set_about(&ui);
+    show_keys(&ui, false);
     ui.set_rows(ModelRc::new(VecModel::<PhotoRow>::default()));
     ui.set_count_text("No photos yet".into());
     ui.set_toast("Add photos to hide in or to read from".into());
@@ -1058,4 +1060,16 @@ fn assign_payload(ui: &Main, state: &mut State, role: i32, path: PathBuf) {
         }
         Err(error) => ui.set_toast(error.into()),
     }
+}
+
+/// The shortcuts dialog's rows, from the feature list; inside Medley, Ctrl+F5 goes back to it.
+fn show_keys(ui: &Main, hosted: bool) {
+    let rows: Vec<KeyRow> = crate::features::key_rows(hosted)
+        .into_iter()
+        .map(|(keys, what)| KeyRow {
+            keys: keys.into(),
+            what: what.into(),
+        })
+        .collect();
+    ui.set_key_rows(ModelRc::new(VecModel::from(rows)));
 }

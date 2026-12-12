@@ -15,6 +15,8 @@ import { SettingsDialog, SettingsCheck } from "common/settings-dialog.slint";
 import { Help, HelpEntry, HelpLabel, HelpMarker } from "common/help.slint";
 import { SelfTestDialog, CheckRow } from "common/self-test-dialog.slint";
 export { Cell, NoticeRow, Theme, PhotoRow, SettingsCheck, Help, HelpEntry, CheckRow }
+// One row of the keyboard shortcuts dialog.
+export struct KeyRow { keys: string, what: string }
 export component Main inherits Window {
     init => { Theme.v = 3; Palette.color-scheme = ColorScheme.dark; }
     title: "StegoCode";
@@ -240,6 +242,7 @@ export component Main inherits Window {
     callback hide-leave-prompt();
     hide-leave-prompt() => { root.leave-prompt-visible = false; leave-popup.close(); }
     // The list of keyboard shortcuts, from the Help menu.
+    in property <[KeyRow]> key-rows;
     callback show-shortcuts();
     show-shortcuts() => { keys-popup.show(); }
     callback hide-shortcuts();
@@ -669,18 +672,8 @@ export component Main inherits Window {
                     Heading { text: "Keyboard shortcuts"; font-size: 18px; horizontal-stretch: 1; }
                     Action { text: "Close"; width: 72px; clicked => { keys-popup.close(); } }
                 }
-                for row in [
-                    { keys: "Ctrl+O", what: "Add files" },
-                    { keys: root.hosted ? "Ctrl+F5" : "Ctrl+Q", what: root.hosted ? "Back to Medley" : "Exit StegoCode" },
-                    { keys: "Ctrl+1", what: "Simple view" },
-                    { keys: "Ctrl+2", what: "Advanced view" },
-                    { keys: "Ctrl+M", what: "Hide or show the menu" },
-                    { keys: "F1", what: "Open the settings guide" },
-                    { keys: "Ctrl+A", what: "Select all in a text or password field" },
-                    { keys: "Ctrl+V", what: "Paste into a text or password field" },
-                    { keys: "Esc", what: "Close the settings, self-test or memory dialog" },
-                    { keys: "Tab", what: "Move to the next control" },
-                ]: HorizontalLayout { spacing: 16px;
+                // The rows come from the feature list (src/features.rs), as docs/FEATURES.md does.
+                for row in root.key-rows: HorizontalLayout { spacing: 16px;
                     Text { width: 96px; text: row.keys; color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
                     Text { text: row.what; color: Theme.soft; font-size: 13px; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
                 }

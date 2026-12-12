@@ -13,7 +13,8 @@ password, and one secret can be spread over several photos, recoverable from all
 any **k of n**. JPEG is the carrier format today; other formats are planned. The same StegoCode
 screen is also built into the [Medley](https://github.com/hobby-eng/medley) photo viewer.
 
-[Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Settings guide](docs/SETTINGS.md) ·
+[Features](docs/FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) ·
+[Settings guide](docs/SETTINGS.md) ·
 [Run on Linux](#run-on-linux) · [Run on Windows](#run-on-windows) · [Run on macOS](#run-on-macos)
 
 | Feature                                        | What it does                                                                                |
@@ -149,6 +150,11 @@ operations are explicit and outside SPC's protection guarantees.
 
 [Audit and verification records](docs/audits/README.md) contain the build and test history.
 Line coverage has not been measured; the first measurement is due with the first release.
+
+CI checks the formatting, runs clippy with warnings as errors and runs the tests on Linux,
+Windows and macOS, and runs `cargo xtask features --check`: it fails when [Features](docs/FEATURES.md),
+the settings index of the guide or the core coverage table differ from `src/features.rs`, or when
+a titled control of the window has no entry there.
 
 ## License
 

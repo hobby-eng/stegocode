@@ -7,6 +7,25 @@ StegoCode is a prototype. The core's defaults are provisional until the detectab
 name the best choices. StegoCode starts with the With decoy mode under J-UNIWARD and grow1;
 **Reset all to defaults** in the settings dialog brings back that start-up state.
 
+Where each setting is in the window:
+
+<!-- features:index -->
+<!-- Written by `cargo xtask features` from src/features.rs; edit that file, not this. -->
+
+- [Memory level](#memory-level): Password work factors, in Secret and Decoy cards.
+- [Record mode](#record-mode): Record, in Stego settings; settings dialog.
+- [Distribution](#distribution): Distribution, in Stego settings; settings dialog.
+- [Cost model](#cost-model): Cost model, in Stego settings, Advanced; settings dialog.
+- [Site rule](#site-rule): Site rule, in Stego settings, Advanced; settings dialog.
+- [Payload rate](#payload-rate): Payload rate α, in Stego settings, Advanced; settings dialog.
+- [JPEG length policy](#jpeg-length-policy): JPEG length policy, in Stego settings, Advanced; settings dialog.
+- [J-UNIWARD sigma exponent](#j-uniward-sigma-exponent): Cost tuning, in Settings dialog, Advanced.
+- [Worker threads](#worker-threads): Worker threads, in Settings dialog, Advanced.
+- [Profile](#profile): Profile, in Settings dialog.
+- [Locked memory](#locked-memory): Prepare memory…, in Tools menu; startup memory dialog.
+
+<!-- /features:index -->
+
 ## Record mode
 
 How a photo carries the records.

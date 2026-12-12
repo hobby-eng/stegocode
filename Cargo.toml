@@ -8,6 +8,10 @@ repository = "https://github.com/hobby-eng/stegocode"
 license = "MIT OR Apache-2.0"
 publish = false
 
+[workspace]
+# The repository's own tasks (`cargo xtask features`); a plain build leaves it out.
+members = ["xtask"]
+
 [dependencies]
 stego-core = { git = "https://github.com/hobby-eng/stego-core", rev = "36c96f79413c68cd19d9b9b5b8433ddfeb21ecf9" }
 secret-protection-core = "=0.4.1"
