@@ -449,11 +449,12 @@ fn extend(
     let outer = second
         .map(|work| password(request.decoy_password, work))
         .transpose()?;
+    let (opens, behind) = roles(&main, outer.as_ref());
     let addition = Addition {
         photos,
         photo: additional.ok_or("Choose an additional photo.")?,
-        password: outer.as_ref().unwrap_or(&main),
-        behind: outer.as_ref().map(|_| &main),
+        password: opens,
+        behind,
         place: request.job.place()?,
     };
     let extended = core::extend_monitored(&addition, settings, &mut OsRandom, stop)
@@ -490,6 +491,15 @@ fn self_test(test: core::SelfTest) -> Result<Outcome, String> {
     } else {
         Err(report)
     }
+}
+
+/// Which password opens the set and which the secret behind it. With two, the second field
+/// (the decoy's) opens the set and the first is the secret behind it; with one, it opens the set.
+fn roles<'a>(
+    first: &'a Password,
+    second: Option<&'a Password>,
+) -> (&'a Password, Option<&'a Password>) {
+    second.map_or((first, None), |opens| (opens, Some(first)))
 }
 
 /// A message's SHA-256 for the person to compare. A short message can be guessed from it, so it
@@ -662,6 +672,20 @@ mod tests {
             kdf_memory_kib: 128 * 1024,
             kdf_passes: 3,
         }
+    }
+
+    #[test]
+    fn with_two_passwords_the_decoy_opens_the_set_and_the_first_is_behind_it() -> Result<(), String>
+    {
+        let work = WorkFactor::default();
+        let secret = password(b"the secret password", work)?;
+        let decoy = password(b"the decoy password", work)?;
+        let (opens, behind) = roles(&secret, None);
+        assert!(opens.same_as(&secret) && behind.is_none());
+        let (opens, behind) = roles(&secret, Some(&decoy));
+        assert!(opens.same_as(&decoy));
+        assert!(behind.is_some_and(|behind| behind.same_as(&secret)));
+        Ok(())
     }
 
     #[test]

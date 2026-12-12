@@ -102,6 +102,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_part_number_is_next_or_one_to_sixteen() {
+        let place = |text: &str| {
+            Job {
+                place: text.into(),
+                ..Job::default()
+            }
+            .place()
+        };
+        for next in ["", "next", " NEXT "] {
+            assert_eq!(place(next), Ok(Place::Next), "{next:?}");
+        }
+        assert_eq!(place("1"), Ok(Place::Number(1)));
+        assert_eq!(place("16"), Ok(Place::Number(16)));
+        for wrong in ["0", "17", "-1", "two", "65536"] {
+            assert!(place(wrong).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
     fn worker_passwords_use_core_nfkd_without_trimming_or_case_folding() -> Result<(), String> {
         let work = WorkFactor::default();
         let composed = password("caf\u{e9} password 1".as_bytes(), work)?;

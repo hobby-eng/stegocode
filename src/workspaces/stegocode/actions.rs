@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// Why no output can be chosen yet.
+const OUTPUT_CLOSED: &str = "An output can be chosen once the protected session is open.";
+
 pub(super) fn operation(ui: &Main) -> u8 {
     if ui.get_tab() == 0 {
         2
@@ -79,7 +82,7 @@ pub(super) fn wire_jobs(
             return;
         }
         if state.fields.is_none() || !state.worker_ready {
-            ui.set_toast(SESSION_CLOSED.into());
+            ui.set_toast(OUTPUT_CLOSED.into());
             return;
         }
         let operation = operation(&ui);

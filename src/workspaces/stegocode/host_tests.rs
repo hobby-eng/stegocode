@@ -280,3 +280,32 @@ fn passwords_follow_the_core_rules_before_a_job_starts() -> Result<(), Box<dyn s
     assert!(actions::check_passwords(&different, two, 5).is_ok());
     Ok(())
 }
+
+#[test]
+fn actions_that_cannot_run_are_refused_by_their_handlers() -> Result<(), Box<dyn std::error::Error>>
+{
+    slint::platform::set_platform(Box::new(Windows))?;
+    let ui = Main::new()?;
+    set_options(&ui);
+    let state = Rc::new(RefCell::new(State::default()));
+    let (events, _) = mpsc::channel();
+    wire_jobs(&ui, &state, &events);
+    wire_photos(&ui, &state, &events);
+    // No protected session: choosing an output opens no chooser.
+    ui.invoke_choose_output();
+    assert!(state.borrow().pending_output.is_none());
+    assert_eq!(
+        ui.get_toast(),
+        "An output can be chosen once the protected session is open."
+    );
+    // A job is running: adding files waits for it.
+    state.borrow_mut().fields = Some(Fields::new()?);
+    ui.set_busy(true);
+    ui.invoke_add_files();
+    assert_eq!(
+        ui.get_toast(),
+        "Wait for the operation before adding files."
+    );
+    ui.set_busy(false);
+    Ok(())
+}
