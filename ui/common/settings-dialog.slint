@@ -70,6 +70,8 @@ export component SettingsDialog inherits Rectangle {
     callback edited(string, string);
     callback reset-tuning();
     callback reset-all();
+    callback copy-profile();
+    callback paste-profile();
     callback cancel();
     callback done();
     // The height without scrolling; the window decides how much of it shows.
@@ -179,7 +181,11 @@ export component SettingsDialog inherits Rectangle {
                     }
                     Section { text: "Profile"; }
                     Field { label: "Profile text";
-                        ValueBox { height: Theme.field-height; text: root.profile-text; }
+                        HorizontalLayout { spacing: 8px;
+                            ValueBox { height: Theme.field-height; horizontal-stretch: 1; text: root.profile-text; }
+                            Action { width: 68px; height: Theme.field-height; text: "Copy"; clicked => { root.copy-profile(); } }
+                            Action { width: 68px; height: Theme.field-height; text: "Paste"; clicked => { root.paste-profile(); } }
+                        }
                     }
                     if root.note-text != "": Text { text: root.note-text; color: root.note-bad ? Theme.bad : Theme.soft; font-size: 12px; wrap: word-wrap; }
                     if root.error-text != "": Text { text: root.error-text; color: Theme.bad; font-size: 12px; wrap: word-wrap; }

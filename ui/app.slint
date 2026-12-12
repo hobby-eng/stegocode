@@ -145,6 +145,8 @@ export component Main inherits Window {
     callback done-settings();
     callback reset-tuning();
     callback reset-all-settings();
+    callback copy-profile();
+    callback paste-profile();
     in-out property <bool> settings-visible;
     callback show-settings-popup();
     show-settings-popup() => { root.settings-visible = true; settings-popup.show(); }
@@ -568,6 +570,8 @@ export component Main inherits Window {
             edited(key, text) => { root.setting-edited(key, text); }
             reset-tuning => { root.reset-tuning(); }
             reset-all => { root.reset-all-settings(); }
+            copy-profile => { root.copy-profile(); }
+            paste-profile => { root.paste-profile(); }
             cancel => { root.cancel-settings(); }
             done => { root.done-settings(); }
         }

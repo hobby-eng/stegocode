@@ -3,6 +3,7 @@
 //! job takes them to the worker.
 
 mod actions;
+mod clipboard;
 mod desktop;
 mod entry;
 mod fields;

@@ -86,6 +86,7 @@ fn asynchronous_results_and_destination_keep_the_current_state()
         assert_eq!(ui.get_settings_error().is_empty(), !refused);
     }
     check_settings_dialog(&ui);
+    check_profile(&ui, &clipboard)?;
     passwords::check_editing(&ui, &clipboard)?;
     protected_editor::check_editing(&ui, &clipboard)?;
     let layout_output = std::env::var_os("STEGOCODE_LAYOUT_OUTPUT").map(PathBuf::from);
@@ -621,4 +622,51 @@ fn check_settings_dialog(ui: &Main) {
     assert_eq!(ui.get_threads_i(), 0);
     ui.invoke_done_settings();
     assert!(!ui.get_settings_visible() && dialog.borrow().settings_snapshot.is_none());
+}
+
+/// Every tested profile reads back as the same line; a refused one changes nothing; Copy puts
+/// the line in force on the clipboard.
+fn check_profile(ui: &Main, clipboard: &Rc<RefCell<String>>) -> Result<(), String> {
+    let profiles = Rc::new(RefCell::new(State::default()));
+    settings::wire(ui, &profiles);
+    ui.set_pim_i(5);
+    ui.set_threads_i(3);
+    for text in Settings::PROFILES {
+        assert_eq!(settings::paste_profile(ui, text)?, text);
+        assert_eq!(settings_of(ui, 1).profile(), text, "{text}");
+    }
+    assert_eq!((ui.get_pim_i(), ui.get_threads_i()), (5, 3));
+    let before = settings_of(ui, 1);
+    for wrong in [
+        "standard/frozen2/juniward",
+        "decoy/frozen1/juniward",
+        "standard/frozen1/jmipod,sigma=-8",
+        "standard/frozen1/juniward,rate=2",
+        "a secret password",
+        "",
+    ] {
+        assert!(settings::paste_profile(ui, wrong).is_err(), "{wrong}");
+        assert_eq!(settings_of(ui, 1), before, "{wrong}");
+    }
+    *clipboard.borrow_mut() = "standard/ones10/jmipod,mul0=2,loop=4,rate=0.02".into();
+    ui.invoke_paste_profile();
+    assert!(!ui.get_settings_note_bad(), "{}", ui.get_settings_note());
+    assert_eq!(
+        ui.get_profile_text(),
+        "standard/ones10/jmipod,mul0=2,loop=4,rate=0.02"
+    );
+    assert_eq!(ui.get_rate_text(), "0.020");
+    *clipboard.borrow_mut() = "not a profile".into();
+    ui.invoke_paste_profile();
+    assert!(ui.get_settings_note_bad());
+    assert!(!ui.get_settings_note().contains("not a profile"));
+    clipboard.borrow_mut().clear();
+    ui.invoke_copy_profile();
+    assert_eq!(
+        *clipboard.borrow(),
+        "standard/ones10/jmipod,mul0=2,loop=4,rate=0.02"
+    );
+    settings::start(ui);
+    ui.set_pim_i(0);
+    Ok(())
 }

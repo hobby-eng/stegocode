@@ -1,5 +1,5 @@
 //! The settings dialog and the typed settings: payload rate, cost tuning, PIM fields, worker
-//! threads and the resets. A refused text stays on screen, marked with its reason, and the value
+//! threads, the resets and the profile line. A refused text stays on screen, marked with its reason, and the value
 //! in force stays what it was.
 
 use super::*;
@@ -15,6 +15,8 @@ pub(super) const MAX_THREADS: usize = 64;
 /// stack in a strict job. Together they may take at most a tenth of the free memory.
 const THREAD_BYTES: u64 = 2 * 1024 * 1024;
 const THREAD_SHARE: u64 = 10;
+/// A profile is one short line; anything longer on the clipboard is not one.
+const PROFILE_MAX: usize = 512;
 
 /// The settings in force when the dialog opened, for Cancel.
 pub(super) struct Snapshot {
@@ -386,6 +388,47 @@ pub(super) fn start(ui: &Main) {
     show_texts(ui);
 }
 
+/// A tuning without σ, which has a field of its own, as text; and σ's exponent.
+pub(super) fn split_sigma(tuning: &Tuning) -> (String, i32) {
+    let all = pairs(&tuning.to_string());
+    let sigma = all
+        .iter()
+        .find(|(key, _)| key == "sigma")
+        .and_then(|(_, value)| value.parse().ok())
+        .unwrap_or(PUBLISHED_SIGMA);
+    let rest: Vec<String> = all
+        .into_iter()
+        .filter(|(key, _)| key != "sigma")
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect();
+    (rest.join(","), sigma)
+}
+
+/// Sets every control a profile names: mode, rule, model, tuning, rate and length. Distribution,
+/// threads and work factors are not part of a profile and stay.
+pub(super) fn apply_profile(ui: &Main, settings: &Settings) {
+    let (tuning, sigma) = split_sigma(&settings.tuning);
+    ui.set_mode_i(index(&Mode::ALL, &settings.mode));
+    ui.set_rule_i(index(&SiteRule::ALL, &settings.site_rule));
+    ui.set_model_i(index(&CostModel::ALL, &settings.cost_model));
+    ui.set_rate_thousandths(i32::from(settings.rate.thousandths()));
+    ui.set_length_i(index(&Length::ALL, &settings.length));
+    ui.set_tuning_text(tuning.into());
+    ui.set_sigma_exponent(sigma);
+    show_texts(ui);
+}
+
+/// Reads a profile line and applies it; a refused line changes nothing and says why.
+pub(super) fn paste_profile(ui: &Main, text: &str) -> Result<String, String> {
+    let text = text.trim();
+    if text.is_empty() || text.len() > PROFILE_MAX || text.contains(char::is_whitespace) {
+        return Err("the clipboard does not hold a profile line".into());
+    }
+    let settings = Settings::from_profile(text).map_err(|error| error.to_string())?;
+    apply_profile(ui, &settings);
+    Ok(settings.profile())
+}
+
 fn note(ui: &Main, text: &str, bad: bool) {
     ui.set_settings_note(text.into());
     ui.set_settings_note_bad(bad);
@@ -431,6 +474,7 @@ pub(super) fn wire(ui: &Main, state: &Rc<RefCell<State>>) {
         refresh(&ui, &mut state, true);
     });
     wire_resets(ui, state);
+    wire_profile(ui, state);
 }
 
 fn wire_resets(ui: &Main, state: &Rc<RefCell<State>>) {
@@ -448,6 +492,39 @@ fn wire_resets(ui: &Main, state: &Rc<RefCell<State>>) {
             start(&ui);
             note(&ui, "Every setting is back as StegoCode starts.", false);
             refresh(&ui, &mut resetting.borrow_mut(), true);
+        }
+    });
+}
+
+fn wire_profile(ui: &Main, state: &Rc<RefCell<State>>) {
+    let weak = ui.as_weak();
+    ui.on_copy_profile(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        match clipboard::write(&ui.get_profile_text()) {
+            Ok(()) => note(
+                &ui,
+                "Profile copied. It holds no passwords or work factors.",
+                false,
+            ),
+            Err(error) => note(&ui, &error, true),
+        }
+    });
+    let (weak, pasting) = (ui.as_weak(), Rc::clone(state));
+    ui.on_paste_profile(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        match clipboard::read().and_then(|text| paste_profile(&ui, &text)) {
+            Ok(profile) => {
+                note(&ui, &format!("Profile applied: {profile}"), false);
+                refresh(&ui, &mut pasting.borrow_mut(), true);
+            }
+            Err(error) => {
+                let reason = error.trim_end_matches('.');
+                note(
+                    &ui,
+                    &format!("The profile was not applied: {reason}."),
+                    true,
+                );
+            }
         }
     });
 }
