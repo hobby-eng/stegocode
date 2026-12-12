@@ -4,9 +4,18 @@ use crate::features::{CORE_NOT_CALLED, FEATURES, Feature, Group, Host, View};
 use std::fmt::Write as _;
 use std::path::Path;
 
-/// The controls whose literal title must name a function, as the window's .slint files write
-/// them: `MenuButton { text: "…"` and the like.
-const TITLED: [&str; 5] = ["MenuButton", "Action", "CheckBox", "HelpLabel", "Heading"];
+/// The controls whose title must name a function, and the property that holds it, as the
+/// window's .slint files write them: `MenuButton { text: "…"`, `Field { label: "…"` and the like.
+const TITLED: [(&str, &str); 8] = [
+    ("MenuButton", "text"),
+    ("Action", "text"),
+    ("CheckBox", "text"),
+    ("HelpLabel", "text"),
+    ("Heading", "text"),
+    ("Field", "label"),
+    ("Picker", "label"),
+    ("NumberField", "label"),
+];
 
 /// Titles that name no function of their own: the menu bar's names, whose items each have one,
 /// and the window's frame buttons and every dialog's Close.
@@ -61,7 +70,12 @@ pub(crate) fn guide() -> String {
 fn facts(feature: &Feature) -> String {
     let mut facts = vec![feature.place.to_owned()];
     if let Some((keys, _)) = feature.keys {
-        facts.push(format!("keys {keys}"));
+        let apple = crate::features::shown(keys, true);
+        facts.push(if apple == keys {
+            format!("keys {keys}")
+        } else {
+            format!("keys {keys} ({apple} on macOS)")
+        });
     }
     facts.push(
         match feature.view {
@@ -184,40 +198,16 @@ pub(crate) fn missing_guide_headings(settings: &str) -> Vec<String> {
         .collect()
 }
 
-/// Every titled control of the window without a function of that title or label, and every menu
-/// shortcut that differs from its function's keys.
+/// Every titled control of the window without a function of that title or label, and every
+/// shortcut that is not its function's keys.
 pub(crate) fn untitled_controls(folder: &Path) -> Result<Vec<String>, String> {
-    let mut problems = Vec::new();
     let mut files = Vec::new();
     collect(folder, &mut files)?;
+    let mut problems = Vec::new();
     for file in files {
         let text = std::fs::read_to_string(&file)
             .map_err(|error| format!("{}: {error}", file.display()))?;
-        for (kind, title, shortcut) in controls(&text) {
-            if UNNAMED.contains(&title.as_str()) {
-                continue;
-            }
-            let named = FEATURES
-                .iter()
-                .find(|feature| feature.title == title || feature.labels.contains(&title.as_str()));
-            match named {
-                None => problems.push(format!(
-                    "{}: {kind} {title:?} has no entry in src/features.rs",
-                    file.display()
-                )),
-                Some(feature) => {
-                    if let Some(keys) = shortcut
-                        && feature.keys.map(|(own, _)| own) != Some(keys.as_str())
-                    {
-                        problems.push(format!(
-                            "{}: {title:?} shows {keys}, src/features.rs says {:?}",
-                            file.display(),
-                            feature.keys
-                        ));
-                    }
-                }
-            }
-        }
+        problems.extend(problems_in(&text, &file.display().to_string()));
     }
     Ok(problems)
 }
@@ -241,25 +231,80 @@ fn collect(folder: &Path, files: &mut Vec<std::path::PathBuf>) -> Result<(), Str
     Ok(())
 }
 
-/// Each titled control's kind, literal title and literal shortcut: the properties written in the
-/// control's own braces, outside the blocks nested in them.
-fn controls(text: &str) -> Vec<(&'static str, String, Option<String>)> {
-    let mut found = Vec::new();
-    for kind in TITLED {
-        let opening = format!("{kind} {{");
-        let mut rest = text;
-        while let Some(at) = rest.find(&opening) {
-            let body = &rest[at + opening.len()..];
-            // A word that only ends in the kind's name, such as `SomeAction {`, is another type.
-            let whole = rest[..at]
-                .chars()
-                .last()
-                .is_none_or(|before| !before.is_alphanumeric() && before != '-');
-            let own = own_properties(body);
-            if whole && let Some(title) = literal(&own, "text: \"") {
-                found.push((kind, title, literal(&own, "shortcut: \"")));
+/// The problems of one .slint file's controls, named by `name`.
+fn problems_in(text: &str, name: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    for control in controls(text) {
+        let mut named = Vec::new();
+        for title in &control.titles {
+            if UNNAMED.contains(&title.as_str()) {
+                continue;
             }
-            rest = body;
+            match FEATURES
+                .iter()
+                .find(|feature| feature.title == title || feature.labels.contains(&title.as_str()))
+            {
+                Some(feature) => named.push(feature),
+                None => problems.push(format!(
+                    "{name}: {} {title:?} has no entry in src/features.rs",
+                    control.kind
+                )),
+            }
+        }
+        for keys in &control.shortcuts {
+            // The window shows ⌘ on Apple's systems where the list says Ctrl.
+            let keys = keys.replacen('⌘', "Ctrl+", 1);
+            if !named
+                .iter()
+                .any(|feature| feature.keys.map(|(own, _)| own) == Some(keys.as_str()))
+            {
+                problems.push(format!(
+                    "{name}: {} {:?} shows {keys}, which src/features.rs gives none of its titles",
+                    control.kind, control.titles
+                ));
+            }
+        }
+    }
+    problems
+}
+
+/// One control as a .slint file writes it: its kind, every string its title can take and every
+/// string its shortcut can take.
+struct Control {
+    kind: &'static str,
+    titles: Vec<String>,
+    shortcuts: Vec<String>,
+}
+
+/// The controls of `text` whose kind is titled, with the strings of their own `text:` (or
+/// `label:`) and `shortcut:` properties, outside the blocks nested in them; spacing is free.
+fn controls(text: &str) -> Vec<Control> {
+    let mut found = Vec::new();
+    for (kind, property) in TITLED {
+        let mut from = 0;
+        while let Some(at) = text[from..].find(kind).map(|at| at + from) {
+            from = at + kind.len();
+            let before = text[..at].chars().last();
+            let after = text[from..].trim_start();
+            // A word that only contains the kind's name, such as `SomeAction`, is another type.
+            if before.is_some_and(|c| c.is_alphanumeric() || c == '-' || c == '_')
+                || !after.starts_with('{')
+                || text[from..]
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_alphanumeric() || c == '-' || c == '_')
+            {
+                continue;
+            }
+            let own = own_properties(&after[1..]);
+            let titles = strings(&own, property);
+            if !titles.is_empty() {
+                found.push(Control {
+                    kind,
+                    titles,
+                    shortcuts: strings(&own, "shortcut"),
+                });
+            }
         }
     }
     found
@@ -281,11 +326,31 @@ fn own_properties(body: &str) -> String {
     own
 }
 
-/// The string after `key` up to its closing quote.
-fn literal(text: &str, key: &str) -> Option<String> {
-    let start = text.find(key)? + key.len();
-    let end = text[start..].find('"')?;
-    Some(text[start..start + end].to_owned())
+/// Every string literal in the value of `property` (up to its `;`), whether the value is a
+/// literal or an expression that picks one.
+fn strings(own: &str, property: &str) -> Vec<String> {
+    let mut from = 0;
+    while let Some(at) = own[from..].find(property).map(|at| at + from) {
+        from = at + property.len();
+        let whole = own[..at]
+            .chars()
+            .last()
+            .is_none_or(|c| !c.is_alphanumeric() && c != '-' && c != '_');
+        let rest = own[from..].trim_start();
+        if !whole || !rest.starts_with(':') {
+            continue;
+        }
+        let value = &rest[1..rest.find(';').unwrap_or(rest.len())];
+        return value
+            .split('"')
+            .skip(1)
+            .step_by(2)
+            // A comparison such as `name == ""` holds no title.
+            .filter(|text| !text.is_empty())
+            .map(str::to_owned)
+            .collect();
+    }
+    Vec::new()
 }
 
 /// A heading's anchor as Markdown viewers make it: lower case, words joined by hyphens.
@@ -303,15 +368,52 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_control_is_read_at_its_own_level_with_its_shortcut() {
+    fn a_control_is_read_at_its_own_level_with_every_title_and_shortcut() {
         let text = "MenuButton { text: \"Add files…\"; shortcut: \"Ctrl+O\"; clicked => { a(); } }\n\
-                    Action { focused => { b(); } text: \"Clear session\"; }\n\
+                    Action{ focused => { b(); } text:\"Clear session\"; }\n\
                     SomeAction { text: \"Not a control\"; }\n\
-                    Heading { text: root.title; }";
+                    Heading { text: root.title; }\n\
+                    Field { label: \"Cipher\"; }\n\
+                    MenuButton { text: root.hosted ? \"Back to Medley\" : \"Exit\"; shortcut: root.hosted ? \"Ctrl+F5\" : \"⌘Q\"; }";
         let found = controls(text);
-        assert!(found.contains(&("MenuButton", "Add files…".into(), Some("Ctrl+O".into()))));
-        assert!(found.contains(&("Action", "Clear session".into(), None)));
-        assert_eq!(found.len(), 2);
+        let titles: Vec<&[String]> = found
+            .iter()
+            .map(|control| control.titles.as_slice())
+            .collect();
+        assert_eq!(
+            titles,
+            [
+                &["Add files…".to_owned()][..],
+                &["Back to Medley".to_owned(), "Exit".to_owned()],
+                &["Clear session".to_owned()],
+                &["Cipher".to_owned()],
+            ]
+        );
+        assert_eq!(found[0].shortcuts, ["Ctrl+O"]);
+        assert!(
+            problems_in(text, "test").is_empty(),
+            "{:?}",
+            problems_in(text, "test")
+        );
+    }
+
+    /// The review's probe: seven controls whose titles or shortcuts have no entry, each written
+    /// another way; every one must be found.
+    #[test]
+    fn every_unregistered_control_of_the_probe_is_found() {
+        let probe = [
+            "Action { text: \"Unregistered literal\"; }",
+            "Action{ text: \"Unregistered no space before brace\"; }",
+            "Action { text:\"Unregistered no space after colon\"; }",
+            "Action { text: root.busy ? \"Unregistered computed A\" : \"Unregistered computed B\"; }",
+            "MenuButton { text: \"Settings guide\"; shortcut: root.hosted ? \"Ctrl+9\" : \"Ctrl+8\"; }",
+            "Field { label: \"Unregistered field label\"; }",
+            "Picker { label: \"Unregistered picker label\"; }",
+        ];
+        for control in probe {
+            assert!(!problems_in(control, "probe").is_empty(), "{control}");
+        }
+        assert!(problems_in(&probe.join("\n"), "probe").len() >= probe.len());
     }
 
     #[test]
@@ -325,7 +427,7 @@ mod tests {
             .map(|file| controls(&std::fs::read_to_string(file).unwrap()).len())
             .sum();
         // The window has far more titled controls than this; a reader that found few broke.
-        assert!(count > 50, "{count}");
+        assert!(count > 80, "{count}");
     }
 
     #[test]

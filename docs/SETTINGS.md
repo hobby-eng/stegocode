@@ -20,6 +20,7 @@ Where each setting is in the window:
 - [Payload rate](#payload-rate): Payload rate α, in Stego settings, Advanced; settings dialog.
 - [JPEG length policy](#jpeg-length-policy): JPEG length policy, in Stego settings, Advanced; settings dialog.
 - [J-UNIWARD sigma exponent](#j-uniward-sigma-exponent): Cost tuning, in Settings dialog, Advanced.
+- [Cipher](#cipher): Cipher, in Settings dialog.
 - [Worker threads](#worker-threads): Worker threads, in Settings dialog, Advanced.
 - [Profile](#profile): Profile, in Settings dialog.
 - [Locked memory](#locked-memory): Prepare memory…, in Tools menu; startup memory dialog.
@@ -226,7 +227,9 @@ too low, the startup dialog offers three ways:
   should swap ever be allowed for StegoCode, and secrets beyond the limit lie in ordinary pages, not
   in Linux's secret memory, which the kernel keeps out of its own map. Hibernation writes locked
   memory too, so it does not change. Higher memory levels can run, as their memory no longer has to
-  be locked. The window and every report say that locked memory is off; the next start asks again.
+  be locked. The window and the reports of hiding, recovering, capacity and adding a photo say that
+  locked memory is off. The choice lasts until the window closes; the next window asks again, also
+  inside Medley. Linux only: on Windows and macOS secret entry is closed, so neither choice is shown.
 - **Close**: secret entry stays closed.
 
 To skip the question for good, an administrator can raise your limit once, in a file such as

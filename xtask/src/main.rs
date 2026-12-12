@@ -83,3 +83,56 @@ fn run(root: &Path, check: bool) -> Result<Vec<String>, String> {
 fn read(root: &Path, name: &str) -> Result<String, String> {
     std::fs::read_to_string(root.join(name)).map_err(|error| format!("{name}: {error}"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A scratch copy of the generated places: the window, the guide and the architecture.
+    fn scratch() -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |time| time.as_nanos());
+        let root = std::env::temp_dir().join(format!("xtask-{}-{nanos}", std::process::id()));
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::create_dir_all(root.join("ui")).unwrap();
+        std::fs::write(
+            root.join("ui/app.slint"),
+            "Action { text: \"Add files…\"; }",
+        )
+        .unwrap();
+        let headings: String = features::FEATURES
+            .iter()
+            .filter(|feature| !feature.guide.is_empty())
+            .map(|feature| format!("## {}\n", feature.guide))
+            .collect();
+        let settings = format!("<!-- features:index -->\n<!-- /features:index -->\n{headings}");
+        std::fs::write(root.join("docs/SETTINGS.md"), settings).unwrap();
+        std::fs::write(
+            root.join("docs/ARCHITECTURE.md"),
+            "<!-- features:core-coverage -->\n<!-- /features:core-coverage -->\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("docs/FEATURES.md"), "edited by hand\n").unwrap();
+        root
+    }
+
+    #[test]
+    fn the_check_fails_on_drift_and_writes_nothing() {
+        let root = scratch();
+        let problems = run(&root, true).unwrap();
+        assert_eq!(problems.len(), 3, "{problems:?}");
+        assert!(problems.iter().all(|problem| problem.contains("differs")));
+        let kept = std::fs::read_to_string(root.join("docs/FEATURES.md")).unwrap();
+        assert_eq!(kept, "edited by hand\n");
+        assert!(run(&root, false).unwrap().is_empty());
+        assert!(run(&root, true).unwrap().is_empty());
+        std::fs::write(
+            root.join("ui/app.slint"),
+            "Action { text: \"Not a function\"; }",
+        )
+        .unwrap();
+        assert_eq!(run(&root, true).unwrap().len(), 1);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}

@@ -19,7 +19,7 @@ Every function of StegoCode: where it is, its keys, the view it shows in, the sy
 
 ### Add files…
 
-Carriers panel; File menu · keys Ctrl+O · Simple and Advanced · Linux; Windows and macOS once secret entry opens there
+Carriers panel; File menu · keys Ctrl+O (⌘O on macOS) · Simple and Advanced · Linux; Windows and macOS once secret entry opens there
 
 Adds carrier photos, or in Recover the photos of a set, through the system's file dialog. Each photo is read, checked and shown with its room; the same photo added twice counts once.
 
@@ -71,6 +71,8 @@ Secret and Decoy cards · Simple and Advanced · Linux; Windows and macOS once s
 
 Each record takes text typed into a protected field or one file, whose name is stored with it.
 
+Also shown as: Secret, Decoy, Outer record.
+
 Core: `Content`, `Kind`, `FILE_NAME_MAX`.
 
 ### One record only
@@ -115,7 +117,7 @@ Recover tab · Simple and Advanced · Linux; Windows and macOS once secret entry
 
 Writes one more part of a k-of-n set into a fresh photo, or a stand-in for a lost part with Replace a numbered photo and its number. The secret does not change; a report gives the number, the parts at hand and the highest issued.
 
-Also shown as: Replace a numbered photo, Add & verify, Replace & verify.
+Also shown as: Replace a numbered photo, Add & verify, Replace & verify, Choose a new JPEG…, Include the secret behind the decoy.
 
 Core: `extend`, `extend_monitored`, `Addition`, `Place`, `ExtendReport`, `Membership`, `SetError`.
 
@@ -127,6 +129,8 @@ Secret and Decoy cards · Simple and Advanced · Linux; Windows and macOS once s
 
 A protected field, masked unless revealed, checked against the core's rules before a job: its length, its characters, and two equal passwords refused.
 
+Also shown as: Password & parameters.
+
 Core: `Password`, `PASSWORD_MIN`, `PASSWORD_MAX`, `Password::same_as`.
 
 ### Password work factors
@@ -135,7 +139,7 @@ Secret and Decoy cards · Simple and Advanced · Linux; Windows and macOS once s
 
 The PIM, 0 to 1023, and the memory level, 0 to 29 (128 MiB to 3 TiB), of each password. Reading needs the same two; the photo does not store them.
 
-Also shown as: PIM, Memory.
+Also shown as: PIM, Memory, Secret PIM, Decoy PIM, Secret memory level, Decoy memory level.
 
 Core: `WorkFactor`.
 
@@ -163,7 +167,7 @@ Stego settings; settings dialog · Simple and Advanced · Linux, Windows, macOS 
 
 Standard, With decoy, Decoy with a secret inside or Nested.
 
-Also shown as: Record and distribution.
+Also shown as: Record mode, Record and distribution.
 
 Core: `Mode`.
 
@@ -199,6 +203,8 @@ Stego settings, Advanced; settings dialog · Advanced · Linux, Windows, macOS �
 
 A number from 0.001 to 1.000; a refused value keeps the rate in force and says why.
 
+Also shown as: Payload rate.
+
 Core: `Rate`.
 
 ### JPEG length policy
@@ -225,6 +231,8 @@ Settings dialog, Advanced · Advanced · Linux, Windows, macOS · guide: [J-UNIW
 
 Every tuning key of the cost models with its range: sigma, mul0, mul12, mul21, comp and loop.
 
+Also shown as: J-UNIWARD sigma exponent, J-UNIWARD σ exponent E, mul0, mul12, mul21, comp, loop, Zero transitions · mul0, Magnitude 1 → 2 · mul12, Magnitude 2 → 1 · mul21, Block penalty · comp, Balancing rounds · loop, Defaults.
+
 Core: `Tuning`, `TuningKey`.
 
 ### Reset tuning to defaults
@@ -239,6 +247,12 @@ Settings dialog · Simple and Advanced · Linux, Windows, macOS
 
 Brings every writing setting and both work-factor pairs back to what a fresh start shows.
 
+### Cipher
+
+Settings dialog · Simple and Advanced · Linux, Windows, macOS · guide: [Cipher](SETTINGS.md#cipher)
+
+XChaCha20-Poly1305, fixed by the record format; shown, not chosen.
+
 ### Worker threads
 
 Settings dialog, Advanced · Advanced · Linux, Windows, macOS · guide: [Worker threads](SETTINGS.md#worker-threads)
@@ -251,7 +265,7 @@ Settings dialog · Simple and Advanced · Linux, Windows, macOS · guide: [Profi
 
 Every writing setting as one line of text. Copy puts it on the clipboard and Paste sets every control from a copied line; Measured profile applies one of the profiles the core's measurements test. It holds no passwords or work factors.
 
-Also shown as: Paste.
+Also shown as: Paste, Measured profile, Profile text.
 
 ## Tools
 
@@ -291,13 +305,13 @@ Core: `full_self_test`, `startup_self_test`, `SelfTest`, `Check`.
 
 ### Simple
 
-View menu; header · keys Ctrl+1 · Simple and Advanced · Linux, Windows, macOS
+View menu; header · keys Ctrl+1 (⌘1 on macOS) · Simple and Advanced · Linux, Windows, macOS
 
 Shows the essential controls and notices.
 
 ### Advanced
 
-View menu; header · keys Ctrl+2 · Simple and Advanced · Linux, Windows, macOS
+View menu; header · keys Ctrl+2 (⌘2 on macOS) · Simple and Advanced · Linux, Windows, macOS
 
 Adds the full settings, every notice and the passport.
 
@@ -319,9 +333,11 @@ Also shown as: Light, Night.
 
 ### Hide menu
 
-View menu; header · keys Ctrl+M · Simple and Advanced · Linux, Windows, macOS
+View menu; header · keys Ctrl+M (⌘M on macOS) · Simple and Advanced · Linux, Windows, macOS
 
 Hides or shows the menu bar.
+
+Also shown as: Show menu.
 
 ## Help
 
@@ -381,6 +397,8 @@ A dialog before leaving · Simple and Advanced · Linux; Windows and macOS once 
 
 Asks before unsaved input or a running job is wiped by closing, leaving or exiting.
 
+Also shown as: Discard and leave, Stop and leave, Save and leave, Recover and leave.
+
 ### Operation did not complete
 
 A dialog after a job · Simple and Advanced · Linux; Windows and macOS once secret entry opens there
@@ -389,13 +407,13 @@ The core's own message when an operation stops, such as a wrong password or a da
 
 ### Exit
 
-File menu · keys Ctrl+Q · Simple and Advanced · Linux, Windows, macOS · the standalone window
+File menu · keys Ctrl+Q (⌘Q on macOS) · Simple and Advanced · Linux, Windows, macOS · the standalone window
 
 Asks about unsaved work, wipes the session and ends every worker.
 
 ### Back to Medley
 
-File menu, inside Medley · keys Ctrl+F5 · Simple and Advanced · Linux, Windows, macOS · inside Medley
+File menu, inside Medley · keys Ctrl+F5 (⌘F5 on macOS) · Simple and Advanced · Linux, Windows, macOS · inside Medley
 
 Asks about unsaved work, wipes the session and returns to the viewer.
 
@@ -403,13 +421,13 @@ Asks about unsaved work, wipes the session and returns to the viewer.
 
 ### Select all
 
-Text and password fields · keys Ctrl+A · Simple and Advanced · Linux, Windows, macOS
+Text and password fields · keys Ctrl+A (⌘A on macOS) · Simple and Advanced · Linux, Windows, macOS
 
 Selects all of a field.
 
 ### Paste
 
-Text and password fields · keys Ctrl+V · Simple and Advanced · Linux, Windows, macOS
+Text and password fields · keys Ctrl+V (⌘V on macOS) · Simple and Advanced · Linux, Windows, macOS
 
 Pastes into a field; clipboard copies are outside SPC's protection.
 

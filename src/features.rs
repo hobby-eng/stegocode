@@ -218,6 +218,7 @@ pub(crate) const FEATURES: &[Feature] = &[
     Feature::new("payload", "Text or File", Group::Hide, "Secret and Decoy cards",
         "Each record takes text typed into a protected field or one file, whose name is stored \
          with it.")
+        .labels(&["Secret", "Decoy", "Outer record"])
         .core(&["Content", "Kind", "FILE_NAME_MAX"]),
     Feature::new("one-record", "One record only", Group::Hide, "Secret card, Advanced or when set",
         "Writes just the main message in a mode that normally takes two; the second message stays \
@@ -244,18 +245,21 @@ pub(crate) const FEATURES: &[Feature] = &[
         "Writes one more part of a k-of-n set into a fresh photo, or a stand-in for a lost part \
          with Replace a numbered photo and its number. The secret does not change; a report gives \
          the number, the parts at hand and the highest issued.")
-        .labels(&["Replace a numbered photo", "Add & verify", "Replace & verify"])
+        .labels(&["Replace a numbered photo", "Add & verify", "Replace & verify",
+            "Choose a new JPEG…", "Include the secret behind the decoy"])
         .core(&["extend", "extend_monitored", "Addition", "Place", "ExtendReport", "Membership",
             "SetError"]),
     // Passwords.
     Feature::new("password", "Password", Group::Passwords, "Secret and Decoy cards",
         "A protected field, masked unless revealed, checked against the core's rules before a job: \
          its length, its characters, and two equal passwords refused.")
+        .labels(&["Password & parameters"])
         .core(&["Password", "PASSWORD_MIN", "PASSWORD_MAX", "Password::same_as"]),
     Feature::new("work-factors", "Password work factors", Group::Passwords, "Secret and Decoy cards",
         "The PIM, 0 to 1023, and the memory level, 0 to 29 (128 MiB to 3 TiB), of each password. \
          Reading needs the same two; the photo does not store them.")
-        .labels(&["PIM", "Memory"])
+        .labels(&["PIM", "Memory", "Secret PIM", "Decoy PIM", "Secret memory level",
+            "Decoy memory level"])
         .guide("Memory level")
         .core(&["WorkFactor"]),
     Feature::new("generator", "Password generator", Group::Passwords, "Generate password… beside a password",
@@ -272,7 +276,7 @@ pub(crate) const FEATURES: &[Feature] = &[
         .core(SETTINGS),
     Feature::new("record-mode", "Record", Group::Settings, "Stego settings; settings dialog",
         "Standard, With decoy, Decoy with a secret inside or Nested.")
-        .everywhere().guide("Record mode").labels(&["Record and distribution"]).core(&["Mode"]),
+        .everywhere().guide("Record mode").labels(&["Record mode", "Record and distribution"]).core(&["Mode"]),
     Feature::new("distribution", "Distribution", Group::Settings, "Stego settings; settings dialog",
         "All photos, or any k of n photos with Required k.")
         .everywhere().guide("Distribution").core(&["THRESHOLD_MAX"]),
@@ -284,7 +288,7 @@ pub(crate) const FEATURES: &[Feature] = &[
         .everywhere().advanced().guide("Site rule").core(&["SiteRule"]),
     Feature::new("payload-rate", "Payload rate α", Group::Settings, "Stego settings, Advanced; settings dialog",
         "A number from 0.001 to 1.000; a refused value keeps the rate in force and says why.")
-        .everywhere().advanced().guide("Payload rate").core(&["Rate"]),
+        .everywhere().advanced().guide("Payload rate").labels(&["Payload rate"]).core(&["Rate"]),
     Feature::new("length-policy", "JPEG length policy", Group::Settings, "Stego settings, Advanced; settings dialog",
         "Whether a written photo keeps its exact file size.")
         .everywhere().advanced().guide("JPEG length policy").core(&["Length"]),
@@ -298,13 +302,20 @@ pub(crate) const FEATURES: &[Feature] = &[
     Feature::new("cost-tuning", "Cost tuning", Group::Settings, "Settings dialog, Advanced",
         "Every tuning key of the cost models with its range: sigma, mul0, mul12, mul21, comp and \
          loop.")
-        .everywhere().advanced().guide("J-UNIWARD sigma exponent").core(&["Tuning", "TuningKey"]),
+        .everywhere().advanced().guide("J-UNIWARD sigma exponent")
+        .labels(&["J-UNIWARD sigma exponent", "J-UNIWARD σ exponent E", "mul0", "mul12", "mul21",
+            "comp", "loop", "Zero transitions · mul0", "Magnitude 1 → 2 · mul12",
+            "Magnitude 2 → 1 · mul21", "Block penalty · comp", "Balancing rounds · loop", "Defaults"])
+        .core(&["Tuning", "TuningKey"]),
     Feature::new("reset-tuning", "Reset tuning to defaults", Group::Settings, "Settings dialog",
         "Brings every tuning key back to its default.")
         .everywhere().advanced(),
     Feature::new("reset-all", "Reset all to defaults", Group::Settings, "Settings dialog",
         "Brings every writing setting and both work-factor pairs back to what a fresh start shows.")
         .everywhere(),
+    Feature::new("cipher", "Cipher", Group::Settings, "Settings dialog",
+        "XChaCha20-Poly1305, fixed by the record format; shown, not chosen.")
+        .everywhere().guide("Cipher"),
     Feature::new("worker-threads", "Worker threads", Group::Settings, "Settings dialog, Advanced",
         "Auto, from the cores and free memory, or 1 to 64. Written files do not depend on it.")
         .everywhere().advanced().guide("Worker threads"),
@@ -312,7 +323,7 @@ pub(crate) const FEATURES: &[Feature] = &[
         "Every writing setting as one line of text. Copy puts it on the clipboard and Paste sets \
          every control from a copied line; Measured profile applies one of the profiles the core's \
          measurements test. It holds no passwords or work factors.")
-        .everywhere().guide("Profile").labels(&["Paste"]),
+        .everywhere().guide("Profile").labels(&["Paste", "Measured profile", "Profile text"]),
     // Tools.
     Feature::new("prepare-memory", "Prepare memory…", Group::Tools, "Tools menu; startup memory dialog",
         "Opens StegoCode again with a higher locked-memory limit for that run; the system asks for \
@@ -350,7 +361,7 @@ pub(crate) const FEATURES: &[Feature] = &[
         .everywhere().labels(&["Light", "Night"]),
     Feature::new("menu", "Hide menu", Group::View, "View menu; header",
         "Hides or shows the menu bar.")
-        .everywhere().keys("Ctrl+M", "Hide or show the menu"),
+        .everywhere().keys("Ctrl+M", "Hide or show the menu").labels(&["Show menu"]),
     // Help.
     Feature::new("help-markers", "Help markers", Group::Help, "A round ? beside a setting",
         "A few lines on the setting, its recommended range and a link to its section of the \
@@ -379,7 +390,8 @@ pub(crate) const FEATURES: &[Feature] = &[
          Close session does the same after asking about unsaved work.")
         .labels(&["Close session"]),
     Feature::new("unsaved", "Unsaved changes", Group::Session, "A dialog before leaving",
-        "Asks before unsaved input or a running job is wiped by closing, leaving or exiting."),
+        "Asks before unsaved input or a running job is wiped by closing, leaving or exiting.")
+        .labels(&["Discard and leave", "Stop and leave", "Save and leave", "Recover and leave"]),
     Feature::new("operation-error", "Operation did not complete", Group::Session, "A dialog after a job",
         "The core's own message when an operation stops, such as a wrong password or a damaged \
          photo."),
@@ -417,8 +429,18 @@ pub(crate) const CORE_NOT_CALLED: &[(&str, &str)] = &[
     ),
 ];
 
-/// The shortcuts dialog's rows for the standalone window or the one inside Medley.
-pub(crate) fn key_rows(hosted: bool) -> Vec<(&'static str, &'static str)> {
+/// Keys as a system names them: Slint reads ⌘ on Apple's systems where the shortcuts say Ctrl.
+pub(crate) fn shown(keys: &str, apple: bool) -> String {
+    if apple {
+        keys.replacen("Ctrl+", "⌘", 1)
+    } else {
+        keys.to_owned()
+    }
+}
+
+/// The shortcuts dialog's rows for the standalone window or the one inside Medley, with the keys
+/// as the system names them.
+pub(crate) fn key_rows(hosted: bool, apple: bool) -> Vec<(String, &'static str)> {
     FEATURES
         .iter()
         .filter(|feature| match feature.host {
@@ -427,6 +449,7 @@ pub(crate) fn key_rows(hosted: bool) -> Vec<(&'static str, &'static str)> {
             Host::Hosted => hosted,
         })
         .filter_map(|feature| feature.keys)
+        .map(|(keys, words)| (shown(keys, apple), words))
         .collect()
 }
 
@@ -446,12 +469,23 @@ mod tests {
 
     #[test]
     fn the_shortcuts_dialog_names_exit_or_the_way_back_to_medley() {
-        let standalone = key_rows(false);
-        let hosted = key_rows(true);
-        assert!(standalone.contains(&("Ctrl+Q", "Exit StegoCode")));
-        assert!(!standalone.iter().any(|(keys, _)| *keys == "Ctrl+F5"));
-        assert!(hosted.contains(&("Ctrl+F5", "Back to Medley")));
-        assert!(!hosted.iter().any(|(keys, _)| *keys == "Ctrl+Q"));
-        assert_eq!(standalone.first(), Some(&("Ctrl+O", "Add files")));
+        let has = |rows: &[(String, &str)], keys: &str, words: &str| {
+            rows.iter().any(|(own, said)| own == keys && *said == words)
+        };
+        let standalone = key_rows(false, false);
+        let hosted = key_rows(true, false);
+        assert!(has(&standalone, "Ctrl+Q", "Exit StegoCode"));
+        assert!(!standalone.iter().any(|(keys, _)| keys == "Ctrl+F5"));
+        assert!(has(&hosted, "Ctrl+F5", "Back to Medley"));
+        assert!(!hosted.iter().any(|(keys, _)| keys == "Ctrl+Q"));
+        assert!(has(&standalone[..1], "Ctrl+O", "Add files"));
+    }
+
+    #[test]
+    fn apple_systems_name_command_where_the_shortcuts_say_ctrl() {
+        let rows = key_rows(false, true);
+        assert!(rows.iter().any(|(keys, _)| keys == "⌘O"));
+        assert!(rows.iter().any(|(keys, _)| keys == "F1"));
+        assert!(!rows.iter().any(|(keys, _)| keys.contains("Ctrl")));
     }
 }

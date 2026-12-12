@@ -38,6 +38,8 @@ export component Main inherits Window {
     in property <string> unlocked-warning;
     // Linux only: secret entry, and with it these choices, is closed on Windows and macOS today.
     in property <bool> memory-choice-offered;
+    // On Apple's systems Slint reads ⌘ where the shortcuts say Ctrl.
+    in property <bool> apple;
     callback continue-without-lock();
     // Help → Report a bug… and Check for updates…: the page, what it sends and its address.
     in-out property <int> link-kind;
@@ -332,26 +334,26 @@ export component Main inherits Window {
                 file-menu := PopupWindow { x: file-entry.x; y: 32px; width: 260px;
                     Rectangle { background: Theme.raise; border-width: 1px; border-color: Theme.line; border-radius: 6px;
                         VerticalLayout { padding: 6px; spacing: 2px;
-                            MenuButton { text: "Add files…"; shortcut: "Ctrl+O"; available: !root.busy && root.secrets-open; clicked => { file-menu.close(); root.add-files(); } }
+                            MenuButton { text: "Add files…"; shortcut: root.apple ? "⌘O" : "Ctrl+O"; available: !root.busy && root.secrets-open; clicked => { file-menu.close(); root.add-files(); } }
                             MenuButton { text: (root.tab == 0 && root.photo-count == 1) || (root.tab == 1 && root.recovery-action != 0) ? "Choose output file…" : "Choose output folder…"; available: !root.busy && root.secrets-open; clicked => { file-menu.close(); root.choose-output(); } }
                             MenuButton { text: "Clear session"; available: !root.busy; clicked => { file-menu.close(); root.clear-session(); } }
                             Rule {}
-                            MenuButton { text: root.hosted ? "Back to Medley" : "Exit"; shortcut: root.hosted ? "Ctrl+F5" : "Ctrl+Q"; clicked => { file-menu.close(); if root.hosted { root.close-session(); } else { root.close(); } } }
+                            MenuButton { text: root.hosted ? "Back to Medley" : "Exit"; shortcut: root.hosted ? (root.apple ? "⌘F5" : "Ctrl+F5") : (root.apple ? "⌘Q" : "Ctrl+Q"); clicked => { file-menu.close(); if root.hosted { root.close-session(); } else { root.close(); } } }
                         }
                     }
                 }
                 view-menu := PopupWindow { x: view-entry.x; y: 32px; width: 230px;
                     Rectangle { background: Theme.raise; border-width: 1px; border-color: Theme.line; border-radius: 6px;
                         VerticalLayout { padding: 6px; spacing: 2px;
-                            MenuButton { text: "Simple"; shortcut: "Ctrl+1"; checkable: true; checked: root.depth == 0; clicked => { view-menu.close(); root.depth = 0; } }
-                            MenuButton { text: "Advanced"; shortcut: "Ctrl+2"; checkable: true; checked: root.depth == 1; clicked => { view-menu.close(); root.depth = 1; } }
+                            MenuButton { text: "Simple"; shortcut: root.apple ? "⌘1" : "Ctrl+1"; checkable: true; checked: root.depth == 0; clicked => { view-menu.close(); root.depth = 0; } }
+                            MenuButton { text: "Advanced"; shortcut: root.apple ? "⌘2" : "Ctrl+2"; checkable: true; checked: root.depth == 1; clicked => { view-menu.close(); root.depth = 1; } }
                             Rule {}
                             HorizontalLayout { padding-left: 34px; height: 24px; Caption { text: "Appearance"; font-size: 11px; color: Theme.muted; } }
                             MenuButton { text: "Graphite"; checkable: true; checked: Theme.v == 3; clicked => { view-menu.close(); Theme.v = 3; } }
                             MenuButton { text: "Light"; checkable: true; checked: Theme.v == 4; clicked => { view-menu.close(); Theme.v = 4; } }
                             MenuButton { text: "Night"; checkable: true; checked: Theme.v == 1; clicked => { view-menu.close(); Theme.v = 1; } }
                             Rule {}
-                            MenuButton { text: "Hide menu"; shortcut: "Ctrl+M"; checkable: true; clicked => { view-menu.close(); root.menu-visible = false; } }
+                            MenuButton { text: "Hide menu"; shortcut: root.apple ? "⌘M" : "Ctrl+M"; checkable: true; clicked => { view-menu.close(); root.menu-visible = false; } }
                         }
                     }
                 }
@@ -717,7 +719,7 @@ export component Main inherits Window {
     title-menu := PopupWindow { x: 20px; y: 54px; width: 190px;
         Rectangle { background: Theme.raise; border-width: 1px; border-color: Theme.edge; border-radius: 6px;
             VerticalLayout { padding: 6px;
-                MenuButton { text: root.menu-visible ? "Hide menu · Ctrl+M" : "Show menu · Ctrl+M"; clicked => { root.menu-visible = !root.menu-visible; title-menu.close(); } }
+                MenuButton { text: root.menu-visible ? "Hide menu" : "Show menu"; shortcut: root.apple ? "⌘M" : "Ctrl+M"; clicked => { root.menu-visible = !root.menu-visible; title-menu.close(); } }
             }
         }
     }

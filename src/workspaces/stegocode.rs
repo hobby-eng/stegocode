@@ -202,6 +202,7 @@ pub(crate) fn create(
     let ui = Main::new()?;
     set_options(&ui);
     set_about(&ui);
+    ui.set_apple(cfg!(target_vendor = "apple"));
     show_keys(&ui, false);
     ui.set_rows(ModelRc::new(VecModel::<PhotoRow>::default()));
     ui.set_count_text("No photos yet".into());
@@ -1066,7 +1067,7 @@ fn assign_payload(ui: &Main, state: &mut State, role: i32, path: PathBuf) {
 
 /// The shortcuts dialog's rows, from the feature list; inside Medley, Ctrl+F5 goes back to it.
 fn show_keys(ui: &Main, hosted: bool) {
-    let rows: Vec<KeyRow> = crate::features::key_rows(hosted)
+    let rows: Vec<KeyRow> = crate::features::key_rows(hosted, ui.get_apple())
         .into_iter()
         .map(|(keys, what)| KeyRow {
             keys: keys.into(),
