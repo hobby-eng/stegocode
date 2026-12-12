@@ -278,12 +278,103 @@ fn in_background(ui: &Main, open: impl FnOnce() -> bool + Send + 'static, failur
     }
 }
 
+/// The project's form for a new issue and its releases page: fixed addresses, which carry nothing
+/// of the session.
+const NEW_ISSUE: &str = "https://github.com/hobby-eng/stegocode/issues/new";
+const RELEASES: &str = "https://github.com/hobby-eng/stegocode/releases";
+
+/// The Help menu's two pages on the project's site. StegoCode itself makes no network request:
+/// a tool that called home would show that it is used. The browser opens each page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Link {
+    BugReport,
+    Updates,
+}
+
+impl Link {
+    /// The window's number of each page.
+    fn of(kind: i32) -> Option<Self> {
+        match kind {
+            0 => Some(Self::BugReport),
+            1 => Some(Self::Updates),
+            _ => None,
+        }
+    }
+
+    fn title(self) -> &'static str {
+        match self {
+            Self::BugReport => "Report a bug",
+            Self::Updates => "Check for updates",
+        }
+    }
+
+    /// The address the browser opens; a report starts with the version, system and processor.
+    fn url(self) -> String {
+        match self {
+            Self::BugReport => format!(
+                "{NEW_ISSUE}?body={}",
+                crate::files::viewer::percent_encoded(facts().as_bytes(), b"")
+            ),
+            Self::Updates => RELEASES.to_owned(),
+        }
+    }
+
+    /// What the dialog says before the browser opens.
+    fn text(self) -> String {
+        match self {
+            Self::BugReport => format!(
+                "Opens a new issue on GitHub in your browser. The address below starts the report \
+                 with these facts alone, which you can change there: {}. Nothing of this session \
+                 goes with it: no photos, file names, passwords or settings.",
+                facts()
+            ),
+            Self::Updates => format!(
+                "This is StegoCode {}. StegoCode makes no network request itself, as a tool that \
+                 called home would show that it is used: the releases page opens in your \
+                 browser, to compare.",
+                env!("CARGO_PKG_VERSION")
+            ),
+        }
+    }
+}
+
+/// The facts a new bug report starts with: the version, the system and the processor.
+fn facts() -> String {
+    format!(
+        "StegoCode {} on {} {}",
+        env!("CARGO_PKG_VERSION"),
+        std::env::consts::OS,
+        std::env::consts::ARCH
+    )
+}
+
 pub(super) fn wire(ui: &Main) {
     ui.global::<Help>().on_entry(|key| entry(key.as_str()));
     let weak = ui.as_weak();
     ui.global::<Help>().on_open_guide(move |key| {
         if let Some(ui) = weak.upgrade() {
             open_guide(&ui, &key);
+        }
+    });
+    let weak = ui.as_weak();
+    ui.on_show_link(move |kind| {
+        if let (Some(ui), Some(link)) = (weak.upgrade(), Link::of(kind)) {
+            ui.set_link_kind(kind);
+            ui.set_link_title(link.title().into());
+            ui.set_link_text(link.text().into());
+            ui.set_link_address(link.url().into());
+            ui.invoke_show_link_dialog();
+        }
+    });
+    let weak = ui.as_weak();
+    ui.on_open_link(move |kind| {
+        if let (Some(ui), Some(link)) = (weak.upgrade(), Link::of(kind)) {
+            let url = link.url();
+            in_background(
+                &ui,
+                move || crate::files::viewer::open_link(&url),
+                "The browser could not be opened.",
+            );
         }
     });
 }
@@ -334,6 +425,27 @@ mod tests {
         );
         // The build tree is a debug build's last resort; a release never names it.
         assert_eq!(places.len(), if cfg!(debug_assertions) { 4 } else { 3 });
+    }
+
+    #[test]
+    fn the_help_links_are_fixed_and_carry_only_the_version_and_system() {
+        assert_eq!(
+            Link::Updates.url(),
+            "https://github.com/hobby-eng/stegocode/releases"
+        );
+        let report = format!(
+            "https://github.com/hobby-eng/stegocode/issues/new?body=StegoCode%20{}%20on%20{}%20{}",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        );
+        assert_eq!(Link::BugReport.url(), report);
+        // The dialog shows what the address sends, and the version for the updates page.
+        assert!(Link::BugReport.text().contains(&facts()));
+        assert!(Link::Updates.text().contains(env!("CARGO_PKG_VERSION")));
+        assert_eq!(Link::of(0), Some(Link::BugReport));
+        assert_eq!(Link::of(1), Some(Link::Updates));
+        assert_eq!(Link::of(2), None);
     }
 
     #[test]

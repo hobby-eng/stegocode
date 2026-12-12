@@ -35,6 +35,15 @@ export component Main inherits Window {
     in property <bool> memory-unlocked;
     in property <string> unlocked-warning;
     callback continue-without-lock();
+    // Help → Report a bug… and Check for updates…: the page, what it sends and its address.
+    in-out property <int> link-kind;
+    in property <string> link-title;
+    in property <string> link-text;
+    in property <string> link-address;
+    callback show-link(int);
+    callback open-link(int);
+    callback show-link-dialog();
+    show-link-dialog() => { link-popup.show(); }
     callback show-memory-preparation();
     in-out property <bool> memory-prompt-visible;
     show-memory-preparation() => { root.memory-prompt-visible = true; memory-popup.show(); }
@@ -356,6 +365,8 @@ export component Main inherits Window {
                         VerticalLayout { padding: 6px; spacing: 2px;
                             MenuButton { text: "Settings guide"; shortcut: "F1"; clicked => { help-menu.close(); Help.open-guide("guide"); } }
                             MenuButton { text: "Keyboard shortcuts"; clicked => { help-menu.close(); root.show-shortcuts(); } }
+                            MenuButton { text: "Report a bug…"; clicked => { help-menu.close(); root.show-link(0); } }
+                            MenuButton { text: "Check for updates…"; clicked => { help-menu.close(); root.show-link(1); } }
                             Rule {}
                             MenuButton { text: "About StegoCode"; clicked => { help-menu.close(); root.show-about(); } }
                         }
@@ -749,6 +760,24 @@ export component Main inherits Window {
                 }
             }
         }
+        }
+    }
+    link-popup := PopupWindow { close-policy: close-on-click-outside; x: root.width / 2 - 240px; y: 150px; width: 480px;
+        Rectangle { background: Theme.panel; border-width: 1px; border-color: Theme.edge; border-radius: 8px;
+            VerticalLayout { padding: 20px; spacing: 12px;
+                Heading { text: root.link-title; height: 28px; }
+                Text { text: root.link-text; color: Theme.text; wrap: word-wrap; }
+                // The exact address the browser gets, selectable and copyable.
+                Rectangle { height: Theme.field-height; background: Theme.panel2; border-radius: Theme.radius-sm; border-width: 1px; border-color: Theme.line; clip: true;
+                    TextInput { x: 10px; width: parent.width - 20px; height: parent.height; text: root.link-address; read-only: true; single-line: true;
+                        color: Theme.text; font-size: 12px; vertical-alignment: center; selection-background-color: Theme.sel; selection-foreground-color: Theme.text;
+                        accessible-label: "Address"; }
+                }
+                HorizontalLayout { spacing: 12px;
+                    Action { text: "Close"; clicked => { link-popup.close(); } }
+                    Action { text: "Open in browser"; primary: true; clicked => { root.open-link(root.link-kind); link-popup.close(); } }
+                }
+            }
         }
     }
     settings-popup := PopupWindow { close-policy: no-auto-close;

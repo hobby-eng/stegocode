@@ -100,6 +100,11 @@ debug build also looks in the source tree it was built from.
 with a report to copy. **Help** lists the keyboard shortcuts and shows **About StegoCode** with the
 version, the licence and the Slint credit.
 
+StegoCode makes no network request itself, as a tool that called home would show that it is used.
+**Help → Report a bug…** opens the project's issue form in your browser, starting the report with
+the version, the system and the processor alone; the dialog shows the address before it opens.
+**Help → Check for updates…** shows the running version and opens the releases page to compare.
+
 ## Passwords and protection
 
 Each password has PIM **0–1023** and **30 memory levels**, from **128 MiB to 3 TiB**. Recovery needs

@@ -1,5 +1,5 @@
-//! Opens a local document with the system's own viewer: a fixed program and one argument, never
-//! a shell. Each call waits for the system's answer, so call it off the event loop.
+//! Opens a local document or a web page with the system's own viewer: a fixed program and one
+//! argument, never a shell. Each call waits for the system's answer, so call it off the event loop.
 use std::path::Path;
 
 #[cfg(windows)]
@@ -13,6 +13,23 @@ const OPENER: &str = if cfg!(target_os = "macos") {
 } else {
     "/usr/bin/xdg-open"
 };
+
+/// Opens a web address in the system's browser; true once the system took it.
+pub(crate) fn open_link(url: &str) -> bool {
+    #[cfg(unix)]
+    {
+        launch(url)
+    }
+    #[cfg(windows)]
+    {
+        system::open(std::ffi::OsStr::new(url))
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = url;
+        false
+    }
+}
 
 /// Opens the file at `path`, at `heading` where the viewer takes one; true once it opened.
 pub(crate) fn open_document(path: &Path, heading: Option<&str>) -> bool {
@@ -57,20 +74,25 @@ fn launch(argument: &str) -> bool {
 /// percent-encoded, so a `#`, `?` or `%` in a folder name stays part of the path.
 #[cfg(unix)]
 fn file_url(path: &Path) -> Option<String> {
-    use std::fmt::Write as _;
     if !path.is_absolute() {
         return None;
     }
     let bytes = std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str());
-    let mut url = String::from("file://");
+    Some(format!("file://{}", percent_encoded(bytes, b"/")))
+}
+
+/// `bytes` with every byte but letters, digits, `-._~` and those in `kept` percent-encoded.
+pub(crate) fn percent_encoded(bytes: &[u8], kept: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut text = String::new();
     for &byte in bytes {
-        if byte.is_ascii_alphanumeric() || b"-._~/".contains(&byte) {
-            url.push(char::from(byte));
+        if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) || kept.contains(&byte) {
+            text.push(char::from(byte));
         } else {
-            let _ = write!(url, "%{byte:02X}");
+            let _ = write!(text, "%{byte:02X}");
         }
     }
-    Some(url)
+    text
 }
 
 #[cfg(all(test, unix))]
