@@ -90,7 +90,7 @@ fn dispatch_drop(ui: &Main, state: &mut State, paths: Vec<PathBuf>, position: Op
                 && (if id == 2 {
                     ui.get_kind() == 1
                 } else {
-                    ui.get_decoy_kind() == 1 && ui.get_mode_i() != 0
+                    ui.get_decoy_kind() == 1 && ui.get_has_decoy()
                 }) =>
         {
             if paths.len() != 1 {
@@ -158,7 +158,11 @@ fn drop_context(ui: &Main, state: &State) -> wayland::Context {
         open: state.fields.is_some(),
         epoch: state.load_epoch,
         routing: state.drop_regions.borrow().1,
-        mode: ui.get_mode_i(),
+        mode: if ui.get_has_decoy() {
+            ui.get_mode_i()
+        } else {
+            0
+        },
         tab: ui.get_tab(),
         kind: ui.get_kind(),
         decoy_kind: ui.get_decoy_kind(),

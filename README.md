@@ -42,6 +42,14 @@ Windows and macOS builds have not been verified.
 ## Hiding and recovery
 
 Choose a record mode, add JPEG carriers, and select the **Text** or **File** tab for each record.
+In **Advanced**, select **One record only** to write just the main message in a mode that
+normally takes two. The second message stays in the form for reuse if you turn the option off.
+In **With decoy**, Core always uses the **grow1** site rule.
+
+**Tools → Inspect selected photo** shows the carrier report. **Tools → Capacity report** shows
+how many bytes each message needs, the recommended and maximum estimates, and which photo limits
+the set. Fill in the active messages first.
+
 The capacity display updates when the payload or settings change. The modes use space differently;
 a decoy does not simply divide the available capacity in half.
 
@@ -51,6 +59,19 @@ recovery, Reed–Solomon coding splits the encrypted message and Shamir sharing 
 Each record currently accepts one file. Multiple files in one secret are planned. Hiding creates
 new JPEGs; recovery writes new files using the names stored in the records. Existing destinations
 are never overwritten.
+
+To add a photo to a **k-of-n** set, open **Recover**, load at least **k** photos on the left and
+choose **Add a photo to a set**. Include the most recently issued photo so the next part number
+is current. To recreate a lost part, choose **Replace a numbered photo** and enter its number.
+Choose a fresh JPEG on the right. StegoCode writes a new file and leaves the input set intact.
+Two photos with the same number count as one part.
+
+For **With decoy**, one password extends the decoy alone. To extend both records, select
+**Include the secret behind the decoy**, enter the secret password first and the decoy password
+below it. Core cannot extend the inner secret in **Nested** or **Separate** sets.
+
+The standalone program and Medley both use the [desktop library](src/lib.rs). Changes to this
+library, including its Slint views, reach both programs when you rebuild them.
 
 ## Passwords and protection
 

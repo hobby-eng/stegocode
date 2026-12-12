@@ -1,0 +1,203 @@
+//! The actual StegoCode window in a host event loop. No display server or passwords.
+use super::*;
+use crate::{Appearance, Desktop};
+use slint::platform::{
+    Key, Platform, WindowAdapter, WindowEvent,
+    software_renderer::{MinimalSoftwareWindow, RepaintBufferType},
+};
+
+struct Windows;
+
+impl Platform for Windows {
+    fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+        Ok(MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer))
+    }
+}
+
+slint::slint! {
+    #[edition = "1.19"]
+    export component Viewer inherits Window {
+        in-out property <int> selected: 7;
+    }
+}
+
+fn shortcut(ui: &Main) {
+    for key in [Key::Control, Key::F5] {
+        ui.window()
+            .dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+    }
+    for key in [Key::F5, Key::Control] {
+        ui.window()
+            .dispatch_event(WindowEvent::KeyReleased { text: key.into() });
+    }
+}
+
+#[test]
+fn shared_window_returns_to_same_viewer_even_if_admission_fails()
+-> Result<(), Box<dyn std::error::Error>> {
+    slint::platform::set_platform(Box::new(Windows))?;
+    let viewer = Viewer::new()?;
+    viewer.show()?;
+    let mut desktop = Desktop {
+        protection: Err("Test admission refused".into()),
+        paths: vec![PathBuf::from("public.jpg")],
+        prepared: false,
+    };
+    let initial = Appearance {
+        theme: 1,
+        advanced: true,
+        menu_visible: false,
+    };
+    let returned = Rc::new(RefCell::new(None));
+    for attempt in 0..2 {
+        let result = returned.clone();
+        let weak = viewer.as_weak();
+        let screen = desktop.open(viewer.window(), initial, move |style| {
+            let viewer = weak.upgrade().expect("host outlives workspace");
+            *result.borrow_mut() = Some(style);
+            viewer.show()
+        })?;
+        let ui = &screen.ui;
+        assert!(ui.get_hosted());
+        assert!(ui.window().is_visible());
+        assert!(!viewer.window().is_visible());
+        assert_eq!(ui.get_depth(), 1);
+        assert!(!ui.get_menu_visible());
+        assert_eq!(ui.global::<Theme>().get_v(), 1);
+        assert_eq!(ui.get_photo_count(), 0);
+        assert!(!ui.get_secrets_open());
+        ui.set_memory_preparing(true);
+        shortcut(ui);
+        ui.invoke_close_session();
+        ui.window().dispatch_event(WindowEvent::CloseRequested);
+        assert!(!viewer.window().is_visible());
+        assert!(ui.window().is_visible());
+        assert!(returned.borrow().is_none());
+        ui.set_memory_preparing(false);
+        ui.set_depth(0);
+        ui.set_menu_visible(true);
+        ui.global::<Theme>().set_v(4);
+        if attempt == 0 {
+            shortcut(ui);
+        } else {
+            ui.invoke_close_session();
+        }
+        assert!(viewer.window().is_visible());
+        assert!(!ui.window().is_visible());
+        assert_eq!(viewer.get_selected(), 7);
+        assert_eq!(
+            returned.borrow_mut().take(),
+            Some(Appearance {
+                theme: 4,
+                advanced: false,
+                menu_visible: true
+            })
+        );
+        let weak = ui.as_weak();
+        drop(screen);
+        assert!(
+            weak.upgrade().is_none(),
+            "session may not retain its own window"
+        );
+    }
+    assert_eq!(desktop.take_paths(), vec![PathBuf::from("public.jpg")]);
+    assert!(desktop.take_paths().is_empty());
+    viewer.hide()?;
+    Ok(())
+}
+
+#[test]
+fn switching_recovery_action_discards_the_old_destination() -> Result<(), Box<dyn std::error::Error>>
+{
+    slint::platform::set_platform(Box::new(Windows))?;
+    let ui = Main::new()?;
+    set_options(&ui);
+    ui.set_tab(1);
+    let state = Rc::new(RefCell::new(State::default()));
+    let (events, _) = mpsc::channel();
+    wire_jobs(&ui, &state, &events);
+    assert_eq!(actions::operation(&ui), 3);
+    ui.set_read_behind(true);
+    assert_eq!(actions::operation(&ui), 4);
+    let epoch = ui.get_session_epoch();
+    state.borrow_mut().output = Some((4, "recovered".into()));
+    state.borrow_mut().pending_output = Some((4, 0));
+    ui.set_recovery_action(1);
+    ui.invoke_recovery_changed();
+    assert!(state.borrow().pending_output.is_none());
+    assert!(state.borrow().output.is_none());
+    assert_eq!(actions::operation(&ui), 5);
+    let next = actions::job_of(&ui, &state.borrow(), 5);
+    assert!(next.behind && next.place.is_empty());
+    ui.set_recovery_action(2);
+    ui.set_part_number(ui.get_part_limit());
+    ui.invoke_recovery_changed();
+    let numbered = actions::job_of(&ui, &state.borrow(), 5);
+    assert_eq!(numbered.place, stego_core::THRESHOLD_MAX.to_string());
+    handle_event(
+        &ui,
+        &mut state.borrow_mut(),
+        tasks::Event::Picked(8, epoch, Ok(vec!["previous.jpg".into()])),
+    );
+    assert!(state.borrow().output.is_none());
+    state.borrow_mut().additional = Some("sample.jpg".into());
+    presentation::switch_tab(&ui, &mut state.borrow_mut(), 0);
+    assert_eq!(actions::operation(&ui), 2);
+    assert!(state.borrow().additional.is_none());
+    assert!(!ui.get_read_behind());
+    assert_eq!(ui.get_recovery_action(), 0);
+    Ok(())
+}
+
+#[test]
+fn single_record_uses_only_the_main_message_in_each_write_mode()
+-> Result<(), Box<dyn std::error::Error>> {
+    slint::platform::set_platform(Box::new(Windows))?;
+    let ui = Main::new()?;
+    set_options(&ui);
+    let state = State::default();
+    ui.set_rule_i(0);
+    for mode in Mode::ALL {
+        ui.set_mode_i(index(&Mode::ALL, &mode));
+        ui.set_single_record(false);
+        let pair = actions::job_of(&ui, &state, 2);
+        assert_eq!(pair.use_decoy, mode != Mode::Standard);
+        ui.set_single_record(true);
+        let single = actions::job_of(&ui, &state, 2);
+        assert!(!single.use_decoy);
+        assert_eq!(single.mode, pair.mode);
+        let expected = if mode == Mode::Decoy {
+            SiteRule::Grow1
+        } else {
+            SiteRule::ALL[0]
+        };
+        assert_eq!(settings_of(&ui, 1).site_rule, expected);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_successful_save_does_not_discard_an_excluded_text_draft()
+-> Result<(), Box<dyn std::error::Error>> {
+    slint::platform::set_platform(Box::new(Windows))?;
+    let ui = Main::new()?;
+    set_options(&ui);
+    let mut fields = Fields::new()?;
+    fields.edit_range(DECOY_TEXT, "public draft", 0, 0, 0)?;
+    let state = State {
+        fields: Some(fields),
+        saved_generation: Some(0),
+        ..State::default()
+    };
+    ui.set_decoy_kind(0);
+    assert!(!entry::unsaved(&ui, &state));
+    ui.set_single_record(true);
+    assert!(entry::unsaved(&ui, &state));
+    ui.set_single_record(false);
+    ui.set_decoy_kind(1);
+    assert!(entry::unsaved(&ui, &state));
+    ui.set_decoy_kind(0);
+    ui.set_tab(1);
+    assert!(entry::unsaved(&ui, &state));
+    Ok(())
+}

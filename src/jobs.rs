@@ -4,6 +4,9 @@
 mod config;
 #[path = "jobs/operations.rs"]
 mod operations;
+pub(crate) fn fit_report(result: &stego_core::Fit) -> String {
+    operations::fit_report(result)
+}
 #[path = "jobs/progress.rs"]
 mod progress;
 #[path = "jobs/service.rs"]

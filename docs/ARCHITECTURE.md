@@ -176,16 +176,16 @@ AppImage requirements:
 
 Current prototype: Linux, Slint 1.19.1, SPC 0.4.1. Windows and macOS secret-entry paths are unavailable.
 
-| Area             | Current code                                                                                                                                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Startup          | `src/main.rs` dispatches the worker role; `src/security/linux.rs` checks the no-swap scope, disables dumps, checks `TracerPid` and forks before UI threads. Admission runs when the worker reports ready.    |
-| Core integration | `src/jobs/` implements requests, progress, cancellation and the backend operations. The window starts hide, read, read behind a decoy, capacity, the startup self-test and the full self-test.               |
-| File I/O         | `src/files.rs` provides bounded job input and new-path publication. File dialogs use Zenity.                                                                                                                 |
-| Fields           | Passwords are masked by default; explicit reveal and clipboard commands are available. Backing buffers use SPC; OS clipboard copies are outside its guarantees. Displayed secret text is an ordinary string. |
-| Work factors     | Independent PIM 0–1023 and memory levels 0–29 for each password.                                                                                                                                             |
-| Window           | Frameless Slint window with its own header; three themes; Simple and Advanced.                                                                                                                               |
-| Process model    | The window reads and decodes carrier thumbnails; the launcher, file broker and media worker are absent. A fresh Core worker serves each operation.                                                           |
-| Session          | Opens at startup after admission; Close session clears and checks again. Inactivity and lock handling are not implemented.                                                                                   |
+| Area             | Current code                                                                                                                                                                                                                        |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Startup          | `src/main.rs` dispatches the worker role; `src/security/linux.rs` checks the no-swap scope, disables dumps, checks `TracerPid` and forks before UI threads. Admission runs when the worker reports ready.                           |
+| Core integration | `src/jobs/` implements requests, progress, cancellation and the backend operations. The window offers inspection, capacity reports, writing, reading with one or two passwords, set extension and replacement, and both self-tests. |
+| File I/O         | `src/files.rs` provides bounded job input and new-path publication. File dialogs use Zenity.                                                                                                                                        |
+| Fields           | Passwords are masked by default; explicit reveal and clipboard commands are available. Backing buffers use SPC; OS clipboard copies are outside its guarantees. Displayed secret text is an ordinary string.                        |
+| Work factors     | Independent PIM 0–1023 and memory levels 0–29 for each password.                                                                                                                                                                    |
+| Window           | Frameless Slint window with its own header; three themes; Simple and Advanced.                                                                                                                                                      |
+| Process model    | The window reads and decodes carrier thumbnails; the launcher, file broker and media worker are absent. A fresh Core worker serves each operation.                                                                                  |
+| Session          | Opens at startup after admission; Close session clears and checks again. Inactivity and lock handling are not implemented.                                                                                                          |
 
 ## Open decisions
 

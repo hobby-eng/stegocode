@@ -61,6 +61,7 @@ pub(super) fn schedule(ui: &Main, state: &mut State) {
         .fit_clock
         .store(state.fit_generation, Ordering::Relaxed);
     state.fit_due = Some(Instant::now() + Duration::from_millis(350));
+    state.fit_report = None;
     state.capacity = None;
     state.outer_capacity = None;
     for photo in &mut state.photos {
@@ -87,7 +88,8 @@ pub(super) fn poll(ui: &Main, state: &mut State) {
         let settings = settings_of(ui, state.photos.len());
         check_threshold(&settings, state.photos.len())?;
         let secret = shape(state, ui.get_kind() == 1, false)?;
-        let decoy = (settings.mode != Mode::Standard)
+        let decoy = ui
+            .get_has_decoy()
             .then(|| shape(state, ui.get_decoy_kind() == 1, true))
             .transpose()?;
         Ok(Request {
@@ -225,6 +227,8 @@ pub(super) fn show(ui: &Main, state: &mut State, result: Result<Estimate, String
             }
             show_rows(ui, state);
             let fit = estimate.fit;
+            // The empty-form probes have synthetic sizes. Never report those as user bytes.
+            state.fit_report = estimate.complete.then(|| crate::jobs::fit_report(&fit));
             state.outer_capacity = fit
                 .decoy
                 .map(|room| (room.recommended, estimate.outer_used));
@@ -235,7 +239,8 @@ pub(super) fn show(ui: &Main, state: &mut State, result: Result<Estimate, String
             show_photo_passport(ui, state);
             let note = if !estimate.known {
                 "Enter the decoy or outer message to calculate secret capacity"
-            } else if fit.secret.recommended == 0
+            } else if ui.get_has_decoy()
+                && fit.secret.recommended == 0
                 && settings_of(ui, state.photos.len()).mode == Mode::Nested
             {
                 "This outer message leaves no room for a secret"
@@ -250,6 +255,7 @@ pub(super) fn show(ui: &Main, state: &mut State, result: Result<Estimate, String
             presentation::show_capacity(ui, state);
         }
         Err(error) => {
+            state.fit_report = None;
             state.capacity = None;
             state.outer_capacity = None;
             for photo in &mut state.photos {

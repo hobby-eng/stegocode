@@ -28,7 +28,7 @@ pub(super) fn wire(ui: &Main, state: &Rc<RefCell<State>>) {
     let (weak, clearing) = (ui.as_weak(), state.clone());
     ui.on_clear_session(move || {
         let Some(ui) = weak.upgrade() else { return };
-        if ui.get_busy() {
+        if ui.get_busy() || ui.get_memory_preparing() {
             return;
         }
         let mut state = clearing.borrow_mut();
@@ -80,6 +80,8 @@ pub(super) fn enter(ui: &Main, state: &mut State, memory_check: Result<(), Strin
 pub(super) fn clear(ui: &Main, state: &mut State) {
     ui.set_active_record(-1);
     ui.invoke_hide_operation_error();
+    ui.invoke_hide_report();
+    state.fit_report = None;
     ui.invoke_hide_memory_preparation();
     ui.invoke_hide_leave_prompt();
     state.saved_generation = None;
@@ -92,6 +94,12 @@ pub(super) fn clear(ui: &Main, state: &mut State) {
     state.fields = None;
     state.load_epoch = state.load_epoch.wrapping_add(1);
     ui.set_session_epoch(ui.get_session_epoch().wrapping_add(1));
+    state.additional = None;
+    state.picking_additional = false;
+    ui.set_additional_name("".into());
+    ui.set_recovery_action(0);
+    ui.set_part_number(1);
+    ui.set_read_behind(false);
     state.photos.clear();
     state.pending.clear();
     state.arguments.clear();
@@ -102,6 +110,8 @@ pub(super) fn clear(ui: &Main, state: &mut State) {
     state.pending_output = None;
     state.output = None;
     state.capacity = None;
+    state.fit_report = None;
+    ui.set_single_record(false);
     state.outer_capacity = None;
     ui.set_capacity_note("".into());
     ui.set_output_label("Save to…".into());
@@ -136,8 +146,25 @@ pub(super) enum Target {
     Application,
 }
 
-pub(super) fn unsaved(state: &State) -> bool {
+pub(super) fn unsaved(ui: &Main, state: &State) -> bool {
+    // A successful job covers only its active inputs. Hidden drafts still need a choice.
+    if let Some(fields) = &state.fields {
+        let writing = ui.get_tab() == 0;
+        let paired = writing && ui.get_has_decoy();
+        let two_passwords = if writing {
+            paired
+        } else {
+            ui.get_read_behind()
+        };
+        if (fields.len(TEXT) > 0 && (!writing || ui.get_kind() != 0))
+            || (fields.len(DECOY_TEXT) > 0 && (!paired || ui.get_decoy_kind() != 0))
+            || (fields.len(DECOY_PASSWORD) > 0 && !two_passwords)
+        {
+            return true;
+        }
+    }
     let populated = !state.photos.is_empty()
+        || state.additional.is_some()
         || state.payload.is_some()
         || state.decoy_file.is_some()
         || state.fields.as_ref().is_some_and(|f| {
@@ -148,10 +175,10 @@ pub(super) fn unsaved(state: &State) -> bool {
     !state.pending.is_empty() || populated && state.saved_generation != Some(state.fit_generation)
 }
 pub(super) fn request_leave(ui: &Main, state: &mut State, target: Target) {
-    if state.leave_prompt.is_some() {
+    if state.leave_prompt.is_some() || ui.get_memory_preparing() {
         return;
     }
-    if ui.get_busy() || unsaved(state) {
+    if ui.get_busy() || unsaved(ui, state) {
         state.leave_prompt = Some(target);
         ui.invoke_close_generator();
         ui.invoke_show_leave_prompt();
@@ -162,6 +189,7 @@ pub(super) fn request_leave(ui: &Main, state: &mut State, target: Target) {
 fn finish(ui: &Main, state: &mut State, target: Target) {
     clear(ui, state);
     match target {
+        Target::Session if ui.get_hosted() => ui.invoke_resume_viewer(),
         Target::Session => open(ui, state),
         Target::Application => {
             if let Err(error) = ui.hide() {

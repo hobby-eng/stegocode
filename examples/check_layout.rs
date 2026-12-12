@@ -98,6 +98,13 @@ fn main() -> Result<()> {
             ui.set_depth(depth);
             ui.set_tab(tab);
             save(&ui, &output, &format!("{name}-{suffix}.png"))?;
+            if tab == 1 {
+                ui.set_part_limit(stego_core::THRESHOLD_MAX as i32);
+                ui.set_part_number(3);
+                ui.set_recovery_action(2);
+                save(&ui, &output, &format!("{name}-replace.png"))?;
+                ui.set_recovery_action(0);
+            }
         }
     }
     ui.global::<Theme>().set_v(3);

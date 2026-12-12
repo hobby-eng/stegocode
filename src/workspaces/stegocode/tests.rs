@@ -181,7 +181,7 @@ fn asynchronous_results_and_destination_keep_the_current_state()
     );
     assert_eq!(saved.fit_generation, 9);
     assert_eq!(saved.capacity, Some((100, 3)));
-    assert!(!entry::unsaved(&saved));
+    assert!(!entry::unsaved(&ui, &saved));
     // Empty payload capacity is visible but never authorizes writing an empty record.
     let mut empty = fit();
     empty.used = 0;
@@ -212,6 +212,13 @@ fn asynchronous_results_and_destination_keep_the_current_state()
     });
     paired.outer_used = 20;
     sizing::show(&ui, &mut empty_state, Ok(paired));
+    assert!(
+        empty_state
+            .fit_report
+            .as_deref()
+            .unwrap()
+            .contains("200 maximum bytes")
+    );
     assert_eq!(ui.get_capacity_total(), "100 B");
     assert_eq!(ui.get_outer_capacity_total(), "80 B");
     assert_eq!(ui.get_outer_capacity_used(), "20 B");
@@ -221,6 +228,7 @@ fn asynchronous_results_and_destination_keep_the_current_state()
     assert_eq!(ui.get_outer_capacity_total(), "640 bit");
     ui.set_capacity_unit(1);
     sizing::schedule(&ui, &mut empty_state);
+    assert!(empty_state.fit_report.is_none());
     assert_eq!(ui.get_outer_capacity_total(), "—");
     assert!(empty_state.photos[0].room.is_none());
     let state = Rc::new(RefCell::new(State {
@@ -527,7 +535,7 @@ fn check_leaving(ui: &Main) {
             })),
         );
         assert_eq!(state.photos.len(), 1);
-        assert!(entry::unsaved(&state));
+        assert!(entry::unsaved(ui, &state));
     }
     // Refusal to confirm worker termination also refuses a pending discard-and-leave.
     let mut refused = State {

@@ -21,6 +21,7 @@ const PROFILE_MAX: usize = 512;
 /// The settings in force when the dialog opened, for Cancel.
 pub(super) struct Snapshot {
     ints: [i32; 13],
+    single_record: bool,
     tuning: SharedString,
 }
 
@@ -301,6 +302,7 @@ pub(super) fn edited(ui: &Main, key: &str, text: &str) {
 
 fn take(ui: &Main) -> Snapshot {
     Snapshot {
+        single_record: ui.get_single_record(),
         ints: [
             ui.get_mode_i(),
             ui.get_spread(),
@@ -336,6 +338,7 @@ fn restore(ui: &Main, snapshot: &Snapshot) {
         dpim,
         dlevel,
     ] = snapshot.ints;
+    ui.set_single_record(snapshot.single_record);
     ui.set_mode_i(mode);
     ui.set_spread(spread);
     ui.set_threshold(threshold);
@@ -365,6 +368,7 @@ pub(super) fn reset_tuning(ui: &Main) {
 /// memory level 0.
 /// Passwords, texts and files are not settings and stay.
 pub(super) fn start(ui: &Main) {
+    ui.set_single_record(false);
     let work = WorkFactor::default();
     ui.set_mode_i(index(&Mode::ALL, &Mode::Decoy));
     ui.set_spread(1);

@@ -5,6 +5,8 @@ use super::*;
 pub(super) fn operation(ui: &Main) -> u8 {
     if ui.get_tab() == 0 {
         2
+    } else if ui.get_recovery_action() != 0 {
+        5
     } else if ui.get_read_behind() {
         4
     } else {
@@ -17,6 +19,37 @@ pub(super) fn wire_jobs(
     state: &Rc<RefCell<State>>,
     events: &mpsc::Sender<tasks::Event>,
 ) {
+    let (weak, current, picked) = (ui.as_weak(), state.clone(), events.clone());
+    ui.on_pick_additional(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut state = current.borrow_mut();
+        if operation(&ui) == 5 && !ui.get_busy() && !state.picking_additional {
+            state.picking_additional = choose(&ui, &picked, PICK_ADDITIONAL, 5);
+        }
+    });
+    let (weak, current) = (ui.as_weak(), state.clone());
+    ui.on_recovery_changed(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut state = current.borrow_mut();
+        ui.set_session_epoch(ui.get_session_epoch().wrapping_add(1));
+        state.picking_additional = false;
+        if operation(&ui) != 5 {
+            state.additional = None;
+            ui.set_additional_name("".into());
+        }
+        state.pending_output = None;
+        state.leave_after_save = None;
+        state.output = None;
+        ui.set_output_label(
+            if operation(&ui) == 5 {
+                "Save new JPEG…"
+            } else {
+                "Recovery folder…"
+            }
+            .into(),
+        );
+        refresh(&ui, &mut state, true);
+    });
     for role in [2, 3] {
         let weak = ui.as_weak();
         let picked = events.clone();
@@ -77,14 +110,14 @@ pub(super) fn wire_jobs(
             return;
         }
         ui.set_toast(
-            if operation == 2 {
-                if ui.get_photo_count() == 1 {
+            if operation == 2 || operation == 5 {
+                if operation == 5 || ui.get_photo_count() == 1 {
                     "Save a new JPEG file"
                 } else {
                     "Name a new folder for the written photos"
                 }
             } else {
-                "Name a new file for what is read"
+                "Choose a folder for the recovered file"
             }
             .into(),
         );
@@ -133,12 +166,29 @@ fn ready_to_run(ui: &Main, state: &State) -> Result<(), String> {
     if state.photos.is_empty() {
         return Err("Add photos first".into());
     }
+    if operation(ui) == 5 {
+        if state.picking_additional {
+            return Err("Finish choosing the new JPEG first.".into());
+        }
+        let path = state
+            .additional
+            .as_ref()
+            .ok_or("Choose a new JPEG for this part.")?;
+        if state.photos.iter().any(|photo| &photo.path == path) {
+            return Err("Choose a different JPEG from the input photos.".into());
+        }
+        if ui.get_recovery_action() == 2
+            && !(1..=stego_core::THRESHOLD_MAX as i32).contains(&ui.get_part_number())
+        {
+            return Err("Choose a valid part number.".into());
+        }
+    }
     if ui.get_tab() == 0 {
         sizing::check_threshold(&settings_of(ui, state.photos.len()), state.photos.len())?;
         if ui.get_kind() == 1 && state.payload.is_none() {
             return Err("Choose the secret file first.".into());
         }
-        if ui.get_mode_i() != 0 && ui.get_decoy_kind() == 1 && state.decoy_file.is_none() {
+        if ui.get_has_decoy() && ui.get_decoy_kind() == 1 && state.decoy_file.is_none() {
             return Err("Choose the decoy file first.".into());
         }
     }
@@ -165,6 +215,12 @@ pub(super) fn job_of(ui: &Main, state: &State, operation: u8) -> Job {
     Job {
         operation,
         strict: true,
+        behind: operation == 5 && ui.get_read_behind(),
+        place: if operation == 5 && ui.get_recovery_action() == 2 {
+            ui.get_part_number().to_string()
+        } else {
+            String::new()
+        },
         tuning: settings.tuning.to_string(),
         mode: place(&Mode::ALL, settings.mode),
         cost: usize::try_from(index(&CostModel::ALL, &settings.cost_model)).unwrap_or_default(),
@@ -181,7 +237,7 @@ pub(super) fn job_of(ui: &Main, state: &State, operation: u8) -> Job {
         decoy_memory: ui.get_decoy_level().clamp(0, 29) as u8,
         payload_kind: u8::from(ui.get_kind() == 1),
         decoy_kind: u8::from(ui.get_decoy_kind() == 1),
-        use_decoy: settings.mode != Mode::Standard,
+        use_decoy: operation == 2 && ui.get_has_decoy(),
         ..Job::default()
     }
 }
@@ -196,6 +252,7 @@ fn fields_for(job: &Job) -> [bool; 4] {
             job.use_decoy && job.decoy_kind == 0,
         ],
         4 => [true, false, true, false],
+        5 => [true, false, job.behind, false],
         _ => [true, false, false, false],
     }
 }
@@ -247,14 +304,18 @@ pub(super) fn start_job(ui: &Main, state: &mut State, output: PathBuf) -> Result
             } else {
                 None
             },
-            decoy: if operation == 2 && ui.get_decoy_kind() == 1 {
+            decoy: if operation == 2 && ui.get_has_decoy() && ui.get_decoy_kind() == 1 {
                 state.decoy_file.clone()
             } else {
                 None
             },
             cover_hashes: state.photos.iter().map(|photo| photo.hash).collect(),
             output: Some(output),
-            ..files::Sources::default()
+            additional: if operation == 5 {
+                state.additional.clone()
+            } else {
+                None
+            },
         },
         secrets,
         cancellation: Arc::new(tasks::Cancellation::default()),
@@ -278,6 +339,17 @@ pub(super) fn start_job(ui: &Main, state: &mut State, output: PathBuf) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn extending_never_submits_the_text_fields() {
+        let mut job = Job {
+            operation: 5,
+            ..Job::default()
+        };
+        assert_eq!(fields_for(&job), [true, false, false, false]);
+        job.behind = true;
+        assert_eq!(fields_for(&job), [true, false, true, false]);
+    }
+
     #[test]
     fn recovery_ignores_an_inactive_decoy_memory_level() {
         let mut job = Job {

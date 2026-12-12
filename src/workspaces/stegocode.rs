@@ -8,6 +8,8 @@ mod desktop;
 mod entry;
 mod fields;
 mod help;
+#[cfg(test)]
+mod host_tests;
 mod imports;
 #[cfg(test)]
 mod layout_check;
@@ -18,6 +20,7 @@ mod photos;
 mod presentation;
 mod progress;
 mod protected_editor;
+mod reports;
 mod self_test;
 mod settings;
 mod sizing;
@@ -50,6 +53,7 @@ slint::slint! {
 /// File choices: photos to add, a new output.
 const PICK_PHOTOS: i32 = 0;
 const PICK_OUTPUT: i32 = 4;
+const PICK_ADDITIONAL: i32 = 1;
 /// Files are refused until admission has opened the protected session.
 const SESSION_CLOSED: &str = "Files can be added once the protected session is open.";
 
@@ -66,6 +70,7 @@ struct Photo {
 enum Running {
     /// The full self-test, and when it started.
     SelfTest(std::time::Instant),
+    Inspection(String),
 }
 
 /// Work for the thread that reads photos and asks the core about them, so the window never waits.
@@ -100,6 +105,8 @@ struct State {
     asked: Option<(usize, Settings)>,
     payload: Option<PathBuf>,
     decoy_file: Option<PathBuf>,
+    additional: Option<PathBuf>,
+    picking_additional: bool,
     fit_due: Option<std::time::Instant>,
     fit_generation: u64,
     pending_output: Option<(u8, u64)>,
@@ -107,6 +114,7 @@ struct State {
     output_is_file: bool,
     capacity: Option<(usize, usize)>,
     outer_capacity: Option<(usize, usize)>,
+    fit_report: Option<String>,
     /// Carriers named on the command line, loaded once the session opens.
     arguments: Vec<PathBuf>,
     saved_generation: Option<u64>,
@@ -124,17 +132,64 @@ struct State {
     self_test_report: String,
 }
 
-/// Opens the StegoCode window. Admission runs as soon as the core's worker is ready; the paths
-/// become carriers once it has opened the session.
-pub fn run(
+/// Keeps the native window and its event pumps alive for exactly one session.
+pub struct Workspace {
+    ui: Main,
+    _timers: [Timer; 3],
+}
+
+impl Workspace {
+    pub(crate) fn run(&self) -> Result<(), slint::PlatformError> {
+        self.ui.run()
+    }
+
+    pub(crate) fn show_for(
+        &self,
+        viewer: &slint::Window,
+        appearance: crate::Appearance,
+        resume: impl Fn(crate::Appearance) -> Result<(), slint::PlatformError> + 'static,
+    ) -> Result<(), slint::PlatformError> {
+        let ui = &self.ui;
+        ui.set_hosted(true);
+        ui.global::<Theme>().set_v(appearance.theme);
+        ui.set_depth(i32::from(appearance.advanced));
+        ui.set_menu_visible(appearance.menu_visible);
+        let weak = ui.as_weak();
+        ui.on_resume_viewer(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let style = crate::Appearance {
+                theme: ui.global::<Theme>().get_v(),
+                advanced: ui.get_depth() == 1,
+                menu_visible: ui.get_menu_visible(),
+            };
+            match resume(style) {
+                Ok(()) => {
+                    let _ = ui.hide();
+                }
+                Err(error) => ui.set_toast(format!("Cannot reopen the viewer: {error}").into()),
+            }
+        });
+        let size = viewer.size();
+        if viewer.is_visible() && size.width > 0 && size.height > 0 {
+            ui.window().set_size(size);
+            ui.window().set_maximized(viewer.is_maximized());
+        }
+        ui.show()?;
+        if viewer.is_visible()
+            && let Err(error) = viewer.hide()
+        {
+            let _ = ui.hide();
+            return Err(error);
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn create(
     protection: Result<(), String>,
-    paths: impl IntoIterator<Item = PathBuf>,
+    paths: Vec<PathBuf>,
     prepared: bool,
-) -> Result<(), slint::PlatformError> {
-    slint::BackendSelector::new()
-        .backend_name("winit".into())
-        .renderer_name("software".into())
-        .select()?;
+) -> Result<Workspace, slint::PlatformError> {
     let ui = Main::new()?;
     set_options(&ui);
     ui.set_rows(ModelRc::new(VecModel::<PhotoRow>::default()));
@@ -147,7 +202,7 @@ pub fn run(
         protection: protection.clone().err(),
         self_test: "running".into(),
         asks: start_reader(tells).ok(),
-        arguments: paths.into_iter().collect(),
+        arguments: paths,
         ..State::default()
     }));
     if protection.is_ok() {
@@ -163,6 +218,7 @@ pub fn run(
     wire_photos(&ui, &state, &events);
     protected_editor::wire(&ui, &state);
     wire_jobs(&ui, &state, &events);
+    reports::wire(&ui, &state);
     wire_settings(&ui, &state);
     settings::wire(&ui, &state);
     help::wire(&ui);
@@ -185,7 +241,6 @@ pub fn run(
             .map_err(|_| {
                 slint::PlatformError::Other("Protected startup did not complete.".into())
             })?;
-        let ready_state = Rc::clone(&state);
         let mut state = state.borrow_mut();
         // A successful Ready event runs admission, memory check included.
         handle_event(&ui, &mut state, ready);
@@ -194,24 +249,35 @@ pub fn run(
                 "Protected startup checks refused entry.".into(),
             ));
         }
-        let weak = ui.as_weak();
-        Timer::single_shot(Duration::from_millis(150), move || {
-            if let Some(ui) = weak.upgrade()
-                && (ready_state.borrow().fields.is_none()
-                    || !ready_state.borrow().worker_ready
-                    || crate::security::memory::notify_ready().is_err())
-            {
-                let _ = ui.hide();
-            }
-        });
+        // Keep the return shortcut and close actions gated until the parent receives
+        // the handoff. Otherwise a live viewer could keep its readiness pipe open.
+        ui.set_memory_preparing(true);
     }
 
+    let mut handoff = prepared.then(std::time::Instant::now);
     let weak = ui.as_weak();
     let waiting = Rc::clone(&state);
     let timer = Timer::default();
     timer.start(TimerMode::Repeated, Duration::from_millis(30), move || {
         let Some(ui) = weak.upgrade() else { return };
         let mut state = waiting.borrow_mut();
+        if let Some(start) = handoff {
+            use slint::winit_030::WinitWindowAccessor;
+            let ready = ui.window().is_visible() && ui.window().has_winit_window();
+            if !ready && start.elapsed() < Duration::from_secs(10) {
+                return;
+            }
+            handoff = None;
+            if !ready
+                || state.fields.is_none()
+                || !state.worker_ready
+                || crate::security::memory::notify_ready().is_err()
+            {
+                let _ = ui.hide();
+                return;
+            }
+            ui.set_memory_preparing(false);
+        }
         let events: Vec<tasks::Event> = incoming.try_iter().collect();
         for event in events {
             handle_event(&ui, &mut state, event);
@@ -226,7 +292,10 @@ pub fn run(
         }
     });
     refresh(&ui, &mut state.borrow_mut(), false);
-    ui.run()
+    Ok(Workspace {
+        ui,
+        _timers: [timer, _memory_timer, _desktop_timer],
+    })
 }
 
 fn wire_settings(ui: &Main, state: &Rc<RefCell<State>>) {
@@ -255,6 +324,7 @@ fn index<T: PartialEq>(items: &[T], wanted: &T) -> i32 {
 
 /// The pickers' lists and the choice the window starts with: a decoy under J-UNIWARD and grow1.
 fn set_options(ui: &Main) {
+    ui.set_part_limit(stego_core::THRESHOLD_MAX as i32);
     ui.set_mode_options(names(Mode::ALL.iter().map(|mode| mode.name().to_owned())));
     ui.set_model_options(names(
         CostModel::ALL.iter().map(|model| model.name().to_owned()),
@@ -269,7 +339,7 @@ fn set_options(ui: &Main) {
         let kib = stego_core::WorkFactor::new(0, level)
             .map(|w| w.memory_kib())
             .unwrap_or(0);
-        format!("{level} · {} MiB", kib / 1024)
+        format!("{level} · {}", presentation::memory_label(kib))
     })));
     settings::refresh_threads(ui);
     settings::start(ui);
@@ -282,10 +352,15 @@ fn pick<T: Copy>(items: &[T], at: i32) -> T {
 
 fn settings_of(ui: &Main, _photos: usize) -> Settings {
     let cost_model = pick(&CostModel::ALL, ui.get_model_i());
+    let mode = pick(&Mode::ALL, ui.get_mode_i());
     Settings {
-        mode: pick(&Mode::ALL, ui.get_mode_i()),
+        mode,
         cost_model,
-        site_rule: pick(&SiteRule::ALL, ui.get_rule_i()),
+        site_rule: if mode == Mode::Decoy {
+            SiteRule::Grow1
+        } else {
+            pick(&SiteRule::ALL, ui.get_rule_i())
+        },
         rate: settings::rate(ui),
         length: pick(&Length::ALL, ui.get_length_i()),
         needed: (ui.get_spread() == 0).then(|| u8::try_from(ui.get_threshold()).unwrap_or(2)),
@@ -598,7 +673,7 @@ fn refresh(ui: &Main, state: &mut State, rooms: bool) {
     if rooms {
         sizing::schedule(ui, state);
     }
-    let (method, profile) = passport::method(&settings);
+    let (method, profile) = passport::method(&settings, ui.get_has_decoy());
     ui.set_method_cells(ModelRc::new(VecModel::from(if ui.get_tab() == 0 {
         method
     } else {
@@ -614,7 +689,7 @@ fn refresh(ui: &Main, state: &mut State, rooms: bool) {
         &protection,
         ui.get_tab() != 0,
         if ui.get_tab() == 0 {
-            settings.mode != Mode::Standard
+            ui.get_has_decoy()
         } else {
             ui.get_read_behind()
         },
@@ -688,12 +763,13 @@ fn show_protection(ui: &Main, state: &State) {
 // Jobs.
 
 fn choose(ui: &Main, events: &mpsc::Sender<tasks::Event>, role: i32, operation: i32) -> bool {
-    let operation =
-        if matches!(role, PICK_OUTPUT | 8) && operation == 2 && ui.get_photo_count() == 1 {
-            1
-        } else {
-            operation
-        };
+    let operation = if matches!(role, PICK_OUTPUT | 8)
+        && (operation == 5 || operation == 2 && ui.get_photo_count() == 1)
+    {
+        1
+    } else {
+        operation
+    };
     let events = events.clone();
     let epoch = ui.get_session_epoch();
     if let Err(error) = std::thread::Builder::new()
@@ -712,7 +788,7 @@ fn choose(ui: &Main, events: &mpsc::Sender<tasks::Event>, role: i32, operation: 
     true
 }
 
-/// The operation the main button runs: hide (2) or read (3), in the worker's numbering.
+/// Route a worker reply or file selection back to its originating operation.
 fn handle_event(ui: &Main, state: &mut State, event: tasks::Event) {
     if let tasks::Event::Picked(_, epoch, _) = &event
         && *epoch != ui.get_session_epoch()
@@ -756,8 +832,11 @@ fn handle_event(ui: &Main, state: &mut State, event: tasks::Event) {
             }
         }
         tasks::Event::Finished(result) => {
-            if let Some(Running::SelfTest(started)) = state.running.take() {
-                finish_self_test(ui, state, started, result);
+            if let Some(running) = state.running.take() {
+                match running {
+                    Running::SelfTest(started) => finish_self_test(ui, state, started, result),
+                    Running::Inspection(label) => reports::finish(ui, state, label, result),
+                }
                 return;
             }
             let stopped = state
@@ -790,7 +869,35 @@ fn handle_event(ui: &Main, state: &mut State, event: tasks::Event) {
             };
             ui.set_toast(report.lines().last().unwrap_or_default().into());
             if !entry::after_operation(ui, state, succeeded, terminated) {
+                if succeeded && actions::operation(ui) == 5 {
+                    ui.invoke_show_report("Verified set member".into(), report.into());
+                }
                 refresh(ui, state, false);
+            }
+        }
+        tasks::Event::Picked(PICK_ADDITIONAL, _, choice) => {
+            if !std::mem::take(&mut state.picking_additional)
+                || ui.get_busy()
+                || actions::operation(ui) != 5
+            {
+                return;
+            }
+            match choice {
+                Ok(paths) => {
+                    let Some(path) = paths.first().map(PathBuf::from) else {
+                        return;
+                    };
+                    if !imports::jpeg(&path) || !path.is_file() {
+                        ui.invoke_show_operation_error(
+                            "Choose a JPEG file for the new photo.".into(),
+                        );
+                        return;
+                    }
+                    ui.set_additional_name(files::label(&path).into());
+                    state.additional = Some(path);
+                    refresh(ui, state, true);
+                }
+                Err(error) => ui.invoke_show_operation_error(error.into()),
             }
         }
         tasks::Event::Picked(role, _, Err(error)) => {
@@ -798,6 +905,7 @@ fn handle_event(ui: &Main, state: &mut State, event: tasks::Event) {
                 state.leave_after_save = None;
                 state.pending_output = None;
             }
+            ui.invoke_show_operation_error(error.clone().into());
             ui.set_toast(error.into());
         }
         tasks::Event::Picked(PICK_PHOTOS, _, Ok(paths)) => {
@@ -828,6 +936,7 @@ fn handle_event(ui: &Main, state: &mut State, event: tasks::Event) {
                     .and_then(|()| start_job(ui, state, PathBuf::from(output)));
                 if let Err(error) = result {
                     state.leave_after_save = None;
+                    ui.invoke_show_operation_error(error.clone().into());
                     ui.set_toast(error.into());
                 }
             } else {

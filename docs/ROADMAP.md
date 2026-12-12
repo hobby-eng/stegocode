@@ -18,7 +18,7 @@ The look approved on 2026-12-12 in the Figma design file.
 - [x] Automatic worker threads from cores and free memory, with a manual value in Advanced.
 - [x] Copy and paste of the profile line.
 - [x] Full self-test in the Tools menu, with a result list and a copyable report.
-- [ ] "Add or replace a carrier photo" on the Recover screen, using `stego_core::extend`.
+- [x] "Add or replace a carrier photo" on the Recover screen, using `stego_core::extend`.
 - [x] A text for every core notice, including the camera RAW companion file and its reason.
 
 Acceptance: every control above reaches the core with its full range; resets restore the values a

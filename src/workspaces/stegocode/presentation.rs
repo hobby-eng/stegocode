@@ -1,6 +1,17 @@
 //! Display-only unit conversion; Core owns capacity arithmetic.
 use super::*;
 
+pub(super) fn memory_label(kib: u32) -> String {
+    // The Core levels are multiples of 128 MiB with whole or half steps at larger scales.
+    if kib >= 1 << 30 {
+        format!("{} TiB", f64::from(kib) / f64::from(1 << 30))
+    } else if kib >= 1 << 20 {
+        format!("{} GiB", f64::from(kib) / f64::from(1 << 20))
+    } else {
+        format!("{} MiB", kib / 1024)
+    }
+}
+
 pub(super) fn units(bytes: usize, unit: i32) -> String {
     match unit {
         0 => format!("{} bit", (bytes as u128) * 8),
@@ -72,6 +83,12 @@ pub(super) fn switch_tab(ui: &Main, state: &mut State, tab: i32) {
     ui.set_tab(tab);
     state.load_epoch = state.load_epoch.wrapping_add(1);
     ui.set_session_epoch(ui.get_session_epoch().wrapping_add(1));
+    state.additional = None;
+    state.picking_additional = false;
+    ui.set_additional_name("".into());
+    ui.set_recovery_action(0);
+    ui.set_part_number(1);
+    ui.set_read_behind(false);
     state.photos.clear();
     state.pending.clear();
     state.answer = None;
@@ -92,6 +109,14 @@ pub(super) fn switch_tab(ui: &Main, state: &mut State, tab: i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn work_factor_labels_keep_fractional_levels() {
+        for (level, expected) in [(0, "128 MiB"), (6, "1 GiB"), (7, "1.5 GiB"), (29, "3 TiB")] {
+            let work = stego_core::WorkFactor::new(0, level).unwrap();
+            assert_eq!(super::memory_label(work.memory_kib()), expected);
+        }
+    }
+
     #[test]
     fn decimal_binary_and_bit_units_are_distinct() {
         assert_eq!(units(1024, 0), "8192 bit");

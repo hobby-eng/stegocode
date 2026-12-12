@@ -169,7 +169,6 @@ fn execute(
             let _ = events.send(Event::Progress(at));
         })?;
     cancellation.begin_commit()?;
-    let _ = events.send(Event::Publishing);
     if let Some(target) = output {
         if answer.files.is_empty() {
             return Ok(Completion {
@@ -177,6 +176,7 @@ fn execute(
                 published: false,
             });
         }
+        let _ = events.send(Event::Publishing);
         let receipt = files::save(operation, target, &answer.files)?;
         return Ok(Completion {
             report: format!("{}\n\n{receipt}", answer.report),

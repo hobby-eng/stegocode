@@ -17,7 +17,7 @@ fn cell(label: &str, value: impl Into<String>, note: impl Into<String>) -> Cell 
 }
 
 /// The method's cells and the profile's name.
-pub fn method(settings: &Settings) -> (Vec<Cell>, String) {
+pub fn method(settings: &Settings, paired: bool) -> (Vec<Cell>, String) {
     let (coder, layer, layer_note, mode_note) = match settings.mode {
         Mode::Standard => (
             "ternary STC",
@@ -43,6 +43,21 @@ pub fn method(settings: &Settings) -> (Vec<Cell>, String) {
             "in a part of the photo its password chooses",
             "Secret and decoy are separate records, each with its own password.",
         ),
+    };
+    let (coder, layer, layer_note, mode_note) = if paired || settings.mode == Mode::Standard {
+        (coder, layer, layer_note, mode_note)
+    } else {
+        let coder = if settings.mode == Mode::Decoy {
+            "binary STC"
+        } else {
+            "ternary STC"
+        };
+        (
+            coder,
+            "None",
+            "One record, one password",
+            "Only the main message is written.",
+        )
     };
     let profile = settings.profile();
     let mut cells = vec![
@@ -117,8 +132,8 @@ pub fn keys(
         |_| "—".to_owned(),
         |work| {
             format!(
-                "Argon2id · {} MiB · {} passes",
-                work.memory_kib() / 1024,
+                "Argon2id · {} · {} passes",
+                super::presentation::memory_label(work.memory_kib()),
                 work.passes()
             )
         },

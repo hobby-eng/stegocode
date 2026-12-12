@@ -162,13 +162,10 @@ fn inspect(
             admit(estimated.saturating_add(BASE_WORKER_ROOM), budget)?;
         }
         let file = core::inspect(bytes);
-        let _ = writeln!(
-            report,
-            "Photo {} · {} · {} bytes",
-            index + 1,
-            file.format.name(),
-            file.file_bytes
-        );
+        if request.covers.len() > 1 {
+            let _ = write!(report, "Photo {} · ", index + 1);
+        }
+        let _ = writeln!(report, "{} · {} bytes", file.format.name(), file.file_bytes);
         if let Some(photo) = file.photo {
             let _ = writeln!(
                 report,
@@ -278,7 +275,7 @@ fn fit(request: &Request<'_>, photos: &[&Cover], settings: &Settings) -> Result<
     Ok(Outcome::report(fit_report(&estimate)))
 }
 
-fn fit_report(result: &Fit) -> String {
+pub(super) fn fit_report(result: &Fit) -> String {
     let mut report = String::new();
     for (kind, room) in [
         Some(("Main", result.secret)),

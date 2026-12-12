@@ -115,7 +115,8 @@ export component SettingsDialog inherits Rectangle {
                                 Picker { min-width: 0px; height: Theme.field-height; options: root.model-options; current <=> root.model-i; changed => { root.changed(); } }
                             }
                             Field { width: root.column; label: "Site rule"; topic: "site-rule";
-                                Picker { min-width: 0px; height: Theme.field-height; options: root.rule-options; current <=> root.rule-i; changed => { root.changed(); } }
+                                if root.mode-i == 1: ValueBox { height: 28px; text: "grow1"; }
+                                if root.mode-i != 1: Picker { min-width: 0px; height: Theme.field-height; options: root.rule-options; current <=> root.rule-i; changed => { root.changed(); } }
                             }
                         }
                         HorizontalLayout { spacing: 16px;

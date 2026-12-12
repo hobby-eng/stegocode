@@ -12,7 +12,7 @@ pub(super) fn wire(ui: &Main, state: &Rc<RefCell<State>>) -> Timer {
     ui.on_prepare_memory(move |mib| {
         let Some(ui) = weak.upgrade() else { return };
         if ui.get_memory_preparing() || ui.get_busy() { return; }
-        if entry::unsaved(&preparing.borrow()) {
+        if entry::unsaved(&ui, &preparing.borrow()) {
             ui.set_memory_result("Save or clear the current work before restarting with a new memory limit.".into());
             return;
         }
