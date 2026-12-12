@@ -82,9 +82,10 @@ fn asynchronous_results_and_destination_keep_the_current_state()
         ui.set_rate_text(text.into());
         settings::edited(&ui, "rate", text);
         assert_eq!(settings_of(&ui, 1).rate.thousandths(), thousandths);
-        assert_eq!(ui.get_rate_invalid(), refused);
+        assert_eq!(ui.get_invalid().rate, refused);
         assert_eq!(ui.get_settings_error().is_empty(), !refused);
     }
+    check_settings_dialog(&ui);
     passwords::check_editing(&ui, &clipboard)?;
     protected_editor::check_editing(&ui, &clipboard)?;
     let layout_output = std::env::var_os("STEGOCODE_LAYOUT_OUTPUT").map(PathBuf::from);
@@ -538,4 +539,76 @@ fn check_leaving(ui: &Main) {
         tasks::Event::Finished(Err(crate::jobs::WORKER_END_ERROR.into())),
     );
     assert_eq!(refused.photos.len(), 1);
+}
+
+/// The settings dialog: tuning fields combine into one tuning, Cancel puts back what was in force,
+/// and the resets bring back the defaults and the start-up choice.
+fn check_settings_dialog(ui: &Main) {
+    let dialog = Rc::new(RefCell::new(State::default()));
+    settings::wire(ui, &dialog);
+    settings::start(ui);
+    let edit = |key: &str, text: &str| {
+        match key {
+            "mul0" => ui.set_mul0_text(text.into()),
+            "loop" => ui.set_loop_text(text.into()),
+            "sigma" => ui.set_sigma_text(text.into()),
+            "comp" => ui.set_comp_text(text.into()),
+            _ => ui.set_pim_text(text.into()),
+        }
+        ui.invoke_setting_edited(key.into(), text.into());
+    };
+    ui.invoke_open_settings();
+    assert!(ui.get_settings_visible());
+    edit("mul0", "4");
+    edit("loop", "99");
+    assert_eq!(settings_of(ui, 1).tuning.to_string(), "mul0=4");
+    assert!(ui.get_invalid().rounds && !ui.get_invalid().mul0);
+    assert!(ui.get_settings_error().contains("loop"));
+    edit("sigma", "-8");
+    assert_eq!(settings_of(ui, 1).tuning.to_string(), "mul0=4,sigma=-8");
+    ui.set_model_i(1);
+    assert_eq!(settings_of(ui, 1).tuning.to_string(), "mul0=4");
+    edit("pim", "17");
+    assert_eq!(ui.get_pim_i(), 17);
+    ui.invoke_cancel_settings();
+    assert!(!ui.get_settings_visible());
+    assert_eq!(settings_of(ui, 1).tuning, stego_core::Tuning::default());
+    assert_eq!((ui.get_model_i(), ui.get_pim_i()), (0, 0));
+    assert_eq!(ui.get_loop_text(), "0");
+    assert!(!ui.get_invalid().rounds && ui.get_settings_error().is_empty());
+    ui.invoke_open_settings();
+    ui.set_mode_i(0);
+    ui.set_rule_i(0);
+    ui.set_length_i(0);
+    ui.set_spread(0);
+    ui.set_threshold(3);
+    ui.set_level(3);
+    ui.set_decoy_pim(9);
+    ui.set_decoy_level(2);
+    edit("comp", "2");
+    ui.invoke_reset_tuning();
+    assert_eq!(settings_of(ui, 3).tuning, stego_core::Tuning::default());
+    assert_eq!(ui.get_mode_i(), 0);
+    ui.invoke_reset_all_settings();
+    let fresh = settings_of(ui, 3);
+    assert_eq!(
+        (fresh.mode, fresh.site_rule, fresh.cost_model),
+        (Mode::Decoy, SiteRule::Grow1, CostModel::JUniward)
+    );
+    assert_eq!(
+        (fresh.rate, fresh.length, fresh.needed),
+        (Rate::RECOMMENDED, Length::WhenNeeded, None)
+    );
+    assert_eq!(
+        (
+            ui.get_pim_i(),
+            ui.get_level(),
+            ui.get_decoy_pim(),
+            ui.get_decoy_level()
+        ),
+        (0, 0, 0, 0)
+    );
+    assert_eq!(ui.get_rate_text(), "0.050");
+    ui.invoke_done_settings();
+    assert!(!ui.get_settings_visible() && dialog.borrow().settings_snapshot.is_none());
 }

@@ -94,6 +94,18 @@ export component NumberField inherits Rectangle {
     }
 }
 
+// A value shown in a field's frame that the person cannot edit.
+export component ValueBox inherits Rectangle {
+    in property <string> text;
+    in property <bool> dim;
+    height: Theme.control-height;
+    border-radius: Theme.radius-sm;
+    background: Theme.panel2;
+    border-width: 1px;
+    border-color: Theme.line;
+    Text { x: 10px; width: parent.width - 20px; text: root.text; color: root.dim ? Theme.muted : Theme.text; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+}
+
 // One category per row, with separate equally sized value tiles.
 export component PassportRow inherits Rectangle {
     in property <string> title;

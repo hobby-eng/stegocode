@@ -4,6 +4,8 @@ export global Theme {
     in-out property <int> v: 3;
     changed v => { Palette.color-scheme = v == 4 ? ColorScheme.light : ColorScheme.dark; }
     out property <length> control-height: 28px;
+    // Fields and pickers side by side in the dialogs.
+    out property <length> field-height: 32px;
     out property <length> control-gutter: 0px;
     out property <length> control-padding: 12px;
     out property <length> radius-sm: 6px;

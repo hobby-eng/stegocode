@@ -11,7 +11,8 @@ import { Action, MenuItem as MenuButton, Caption, Heading, Rule, Fact } from "co
 import { CarrierList, PhotoRow } from "common/carrier-list.slint";
 import { SecretText } from "common/secret-text.slint";
 import { WorkFactors } from "common/work-factors.slint";
-export { Cell, NoticeRow, Theme, PhotoRow }
+import { SettingsDialog, SettingsCheck } from "common/settings-dialog.slint";
+export { Cell, NoticeRow, Theme, PhotoRow, SettingsCheck }
 export component Main inherits Window {
     init => { Theme.v = 3; Palette.color-scheme = ColorScheme.dark; }
     title: "StegoCode";
@@ -115,9 +116,36 @@ export component Main inherits Window {
     // The payload rate as typed, the rate in force in thousandths, and why a typed value is refused.
     in-out property <string> rate-text: "0.050";
     in-out property <int> rate-thousandths: 50;
-    in property <bool> rate-invalid;
     in property <string> settings-error;
     callback setting-edited(string, string);
+    // The other typed settings of the dialog, each with its text and the value in force.
+    in-out property <string> sigma-text: "-6";
+    in-out property <string> mul0-text: "1.000";
+    in-out property <string> mul12-text: "1.000";
+    in-out property <string> mul21-text: "1.000";
+    in-out property <string> comp-text: "0";
+    in-out property <string> loop-text: "0";
+    in-out property <string> pim-text: "0";
+    in-out property <string> decoy-pim-text: "0";
+    in property <SettingsCheck> invalid;
+    in property <string> settings-note;
+    in property <bool> settings-note-bad;
+    // Distribution as one list: every photo, or any k of n; both pickers follow spread and k.
+    in property <[string]> distribution-options: ["All photos"];
+    in-out property <int> distribution-i: 0;
+    property <int> spread-pick: 0;
+    changed spread => { root.spread-pick = root.spread == 0 ? 1 : 0; root.distribution-i = root.spread == 0 ? root.threshold - 1 : 0; }
+    changed threshold => { root.distribution-i = root.spread == 0 ? root.threshold - 1 : 0; }
+    callback open-settings();
+    callback cancel-settings();
+    callback done-settings();
+    callback reset-tuning();
+    callback reset-all-settings();
+    in-out property <bool> settings-visible;
+    callback show-settings-popup();
+    show-settings-popup() => { root.settings-visible = true; settings-popup.show(); }
+    callback hide-settings-popup();
+    hide-settings-popup() => { root.settings-visible = false; settings-popup.close(); }
     in-out property <int> length-i;
     in-out property <int> pim-i;
     in property <[Cell]> method-cells;
@@ -326,10 +354,13 @@ export component Main inherits Window {
                         if root.tab == 0: settings-panel := Rectangle {
                             property <length> field-width: Math.min(264px, (self.width - 48px) / 3);
                             property <bool> refused: root.depth == 1 && root.settings-error != "";
-                            height: (root.depth == 1 ? 158px : 102px) + (root.spread == 0 ? 40px : 0px) + (self.refused ? 28px : 0px);
+                            height: (root.depth == 1 ? 164px : 108px) + (root.spread == 0 ? 40px : 0px) + (self.refused ? 28px : 0px);
                             background: Theme.panel; border-radius: 8px;
                             VerticalLayout { x: 0px; y: 0px; width: settings-panel.field-width * 3 + 48px; height: parent.height; padding: 12px; spacing: 8px;
-                                Heading { text: "Stego settings"; height: 22px; }
+                                HorizontalLayout { height: 28px; spacing: 8px;
+                                    Heading { text: "Stego settings"; horizontal-stretch: 1; }
+                                    Action { width: 120px; text: "All settings…"; available: !root.busy; clicked => { root.open-settings(); } }
+                                }
                                 HorizontalLayout { height: 48px; spacing: 12px;
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
                                         Caption { text: "Record"; height: 16px; font-size: 11px; }
@@ -337,7 +368,7 @@ export component Main inherits Window {
                                     }
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
                                         Caption { text: "Distribution"; height: 16px; font-size: 11px; }
-                                        Picker { min-width: 0px; options: root.photo-count >= 2 && root.photo-count <= 16 ? ["All photos", "Any k of n"] : [root.photo-count == 1 ? "Single photo" : "All photos"]; current: root.spread == 0 ? 1 : 0;
+                                        Picker { min-width: 0px; options: root.photo-count >= 2 && root.photo-count <= 16 ? ["All photos", "Any k of n"] : [root.photo-count == 1 ? "Single photo" : "All photos"]; current <=> root.spread-pick;
                                             changed => { root.spread = self.current == 1 ? 0 : 1; if root.spread == 0 { root.threshold = Math.max(2, Math.min(root.threshold, root.photo-count)); } root.settings-changed(); }
                                         }
                                     }
@@ -357,7 +388,7 @@ export component Main inherits Window {
                                     }
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
                                         Caption { text: "Payload rate α"; height: 16px; font-size: 11px; }
-                                        NumberField { label: "Payload rate"; text <=> root.rate-text; invalid: root.rate-invalid; edited(t) => { root.setting-edited("rate", t); } }
+                                        NumberField { label: "Payload rate"; text <=> root.rate-text; invalid: root.invalid.rate; edited(t) => { root.setting-edited("rate", t); } }
                                     }
                                     VerticalLayout { width: settings-panel.field-width; spacing: 4px;
                                         Caption { text: "JPEG length policy"; height: 16px; font-size: 11px; }
@@ -510,6 +541,31 @@ export component Main inherits Window {
                 }
             }
         }
+        }
+    }
+    settings-popup := PopupWindow { close-policy: no-auto-close;
+        width: 752px;
+        height: Math.min(root.height - 40px, settings-dialog.natural-height);
+        x: (root.width - 752px) / 2;
+        y: Math.max(20px, (root.height - Math.min(root.height - 40px, settings-dialog.natural-height)) / 2);
+        settings-dialog := SettingsDialog { width: parent.width; height: parent.height;
+            depth: root.depth;
+            mode-options: root.mode-options; distribution-options: root.distribution-options; model-options: root.model-options;
+            rule-options: root.rule-options; length-options: root.length-options; memory-options: root.memory-options;
+            mode-i <=> root.mode-i; distribution-i <=> root.distribution-i; model-i <=> root.model-i; rule-i <=> root.rule-i;
+            length-i <=> root.length-i; level <=> root.level; decoy-level <=> root.decoy-level;
+            rate-text <=> root.rate-text; sigma-text <=> root.sigma-text; mul0-text <=> root.mul0-text; mul12-text <=> root.mul12-text;
+            mul21-text <=> root.mul21-text; comp-text <=> root.comp-text; loop-text <=> root.loop-text;
+            pim-text <=> root.pim-text; decoy-pim-text <=> root.decoy-pim-text;
+            invalid: root.invalid; profile-text: root.profile-text;
+            error-text: root.settings-error; note-text: root.settings-note; note-bad: root.settings-note-bad;
+            changed => { root.settings-changed(); }
+            distribution-picked(i) => { if i <= 0 { root.spread = 1; } else { root.spread = 0; root.threshold = i + 1; } root.settings-changed(); }
+            edited(key, text) => { root.setting-edited(key, text); }
+            reset-tuning => { root.reset-tuning(); }
+            reset-all => { root.reset-all-settings(); }
+            cancel => { root.cancel-settings(); }
+            done => { root.done-settings(); }
         }
     }
     generator-popup := PopupWindow { close-policy: no-auto-close; x: root.width / 2 - 230px; y: 160px; width: 460px;

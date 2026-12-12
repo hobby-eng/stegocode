@@ -1,0 +1,191 @@
+// Every writing setting in one dialog. Controls change the settings in force at once; Cancel
+// puts back what was in force when the dialog opened.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Action, Caption, Heading } from "controls.slint";
+import { Picker, NumberField, ValueBox } from "widgets.slint";
+
+// Which typed values the host refused; a refused value is marked and not used.
+export struct SettingsCheck {
+    rate: bool,
+    sigma: bool,
+    mul0: bool,
+    mul12: bool,
+    mul21: bool,
+    comp: bool,
+    rounds: bool,
+    pim: bool,
+    decoy-pim: bool,
+}
+
+// A labelled field: its label, the control below.
+export component Field inherits VerticalLayout {
+    in property <string> label;
+    spacing: 6px;
+    Caption { text: root.label; height: 18px; }
+    @children
+}
+
+component Section inherits Text {
+    color: Theme.text;
+    font-size: 14px;
+    font-weight: 600;
+    height: 30px;
+    vertical-alignment: bottom;
+}
+
+export component SettingsDialog inherits Rectangle {
+    in property <int> depth;
+    in property <[string]> mode-options;
+    in property <[string]> distribution-options;
+    in property <[string]> model-options;
+    in property <[string]> rule-options;
+    in property <[string]> length-options;
+    in property <[string]> memory-options;
+    in-out property <int> mode-i;
+    in-out property <int> distribution-i;
+    in-out property <int> model-i;
+    in-out property <int> rule-i;
+    in-out property <int> length-i;
+    in-out property <int> level;
+    in-out property <int> decoy-level;
+    in-out property <string> rate-text;
+    in-out property <string> sigma-text;
+    in-out property <string> mul0-text;
+    in-out property <string> mul12-text;
+    in-out property <string> mul21-text;
+    in-out property <string> comp-text;
+    in-out property <string> loop-text;
+    in-out property <string> pim-text;
+    in-out property <string> decoy-pim-text;
+    in property <SettingsCheck> invalid;
+    in property <string> profile-text;
+    in property <string> error-text;
+    in property <string> note-text;
+    in property <bool> note-bad;
+    callback changed();
+    callback distribution-picked(int);
+    callback edited(string, string);
+    callback reset-tuning();
+    callback reset-all();
+    callback cancel();
+    callback done();
+    // The height without scrolling; the window decides how much of it shows.
+    out property <length> natural-height: 64px + body.preferred-height + footer.preferred-height + 24px;
+    property <length> column: (root.width - 40px - 16px) / 2;
+    background: Theme.panel;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.edge;
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape { root.cancel(); return accept; }
+            return reject;
+        }
+        VerticalLayout {
+            HorizontalLayout { height: 64px; padding-left: 20px; padding-right: 20px; padding-top: 16px; padding-bottom: 12px; spacing: 12px;
+                Heading { text: "Stego settings"; font-size: 18px; horizontal-stretch: 1; }
+                Action { text: "Close"; width: 72px; clicked => { root.cancel(); } }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                horizontal-scrollbar-policy: always-off;
+                content-width: self.visible-width;
+                body := VerticalLayout { padding-left: 20px; padding-right: 20px; padding-bottom: 8px; spacing: 10px; alignment: start;
+                    Section { text: "Record and distribution"; height: 22px; }
+                    HorizontalLayout { spacing: 16px;
+                        Field { width: root.column; label: "Record mode";
+                            Picker { min-width: 0px; height: Theme.field-height; options: root.mode-options; current <=> root.mode-i; changed => { root.changed(); } }
+                        }
+                        Field { width: root.column; label: "Distribution";
+                            Picker { min-width: 0px; height: Theme.field-height; options: root.distribution-options; current <=> root.distribution-i; changed => { root.distribution-picked(self.current); } }
+                        }
+                    }
+                    if root.depth == 1: VerticalLayout { spacing: 10px;
+                        Section { text: "Embedding method"; }
+                        HorizontalLayout { spacing: 16px;
+                            Field { width: root.column; label: "Cost model";
+                                Picker { min-width: 0px; height: Theme.field-height; options: root.model-options; current <=> root.model-i; changed => { root.changed(); } }
+                            }
+                            Field { width: root.column; label: "Site rule";
+                                Picker { min-width: 0px; height: Theme.field-height; options: root.rule-options; current <=> root.rule-i; changed => { root.changed(); } }
+                            }
+                        }
+                        HorizontalLayout { spacing: 16px;
+                            Field { width: root.column; label: "Payload rate α";
+                                NumberField { height: Theme.field-height; label: "Payload rate"; text <=> root.rate-text; invalid: root.invalid.rate; edited(t) => { root.edited("rate", t); } }
+                            }
+                            Field { width: root.column; label: "J-UNIWARD σ exponent E";
+                                NumberField { height: Theme.field-height; label: "J-UNIWARD sigma exponent"; text <=> root.sigma-text; available: root.model-i == 0; invalid: root.invalid.sigma; edited(t) => { root.edited("sigma", t); } }
+                            }
+                        }
+                        Section { text: "Cost tuning"; }
+                        HorizontalLayout { spacing: 16px;
+                            Field { width: root.column; label: "Zero transitions · mul0";
+                                NumberField { height: Theme.field-height; label: "mul0"; text <=> root.mul0-text; invalid: root.invalid.mul0; edited(t) => { root.edited("mul0", t); } }
+                            }
+                            Field { width: root.column; label: "Magnitude 1 → 2 · mul12";
+                                NumberField { height: Theme.field-height; label: "mul12"; text <=> root.mul12-text; invalid: root.invalid.mul12; edited(t) => { root.edited("mul12", t); } }
+                            }
+                        }
+                        HorizontalLayout { spacing: 16px;
+                            Field { width: root.column; label: "Magnitude 2 → 1 · mul21";
+                                NumberField { height: Theme.field-height; label: "mul21"; text <=> root.mul21-text; invalid: root.invalid.mul21; edited(t) => { root.edited("mul21", t); } }
+                            }
+                            Field { width: root.column; label: "Block penalty · comp";
+                                NumberField { height: Theme.field-height; label: "comp"; text <=> root.comp-text; invalid: root.invalid.comp; edited(t) => { root.edited("comp", t); } }
+                            }
+                        }
+                        HorizontalLayout { spacing: 16px;
+                            Field { width: root.column; label: "Balancing rounds · loop";
+                                NumberField { height: Theme.field-height; label: "loop"; text <=> root.loop-text; invalid: root.invalid.rounds; edited(t) => { root.edited("loop", t); } }
+                            }
+                            Field { width: root.column; label: "Defaults";
+                                Action { height: Theme.field-height; text: "Reset tuning to defaults"; clicked => { root.reset-tuning(); } }
+                            }
+                        }
+                        Section { text: "Container and execution"; }
+                        HorizontalLayout { spacing: 16px;
+                            Field { width: root.column; label: "JPEG length policy";
+                                Picker { min-width: 0px; height: Theme.field-height; options: root.length-options; current <=> root.length-i; changed => { root.changed(); } }
+                            }
+                            Field { width: root.column; label: "Cipher";
+                                ValueBox { height: Theme.field-height; text: "XChaCha20-Poly1305"; }
+                            }
+                        }
+                    }
+                    Section { text: "Password work factors"; }
+                    HorizontalLayout { spacing: 16px;
+                        Field { width: root.column; label: "Secret PIM";
+                            NumberField { height: Theme.field-height; label: "Secret PIM"; text <=> root.pim-text; invalid: root.invalid.pim; edited(t) => { root.edited("pim", t); } }
+                        }
+                        Field { width: root.column; label: "Secret memory level";
+                            Picker { min-width: 0px; height: Theme.field-height; options: root.memory-options; current <=> root.level; changed => { root.changed(); } }
+                        }
+                    }
+                    HorizontalLayout { spacing: 16px;
+                        Field { width: root.column; label: "Decoy PIM";
+                            NumberField { height: Theme.field-height; label: "Decoy PIM"; text <=> root.decoy-pim-text; invalid: root.invalid.decoy-pim; edited(t) => { root.edited("decoy-pim", t); } }
+                        }
+                        Field { width: root.column; label: "Decoy memory level";
+                            Picker { min-width: 0px; height: Theme.field-height; options: root.memory-options; current <=> root.decoy-level; changed => { root.changed(); } }
+                        }
+                    }
+                    Section { text: "Profile"; }
+                    Field { label: "Profile text";
+                        ValueBox { height: Theme.field-height; text: root.profile-text; }
+                    }
+                    if root.note-text != "": Text { text: root.note-text; color: root.note-bad ? Theme.bad : Theme.soft; font-size: 12px; wrap: word-wrap; }
+                    if root.error-text != "": Text { text: root.error-text; color: Theme.bad; font-size: 12px; wrap: word-wrap; }
+                }
+            }
+            footer := HorizontalLayout { padding-left: 20px; padding-right: 20px; padding-top: 12px; padding-bottom: 16px; spacing: 10px;
+                Action { text: "Reset all to defaults"; height: Theme.field-height; clicked => { root.reset-all(); } }
+                Rectangle { horizontal-stretch: 1; }
+                Action { text: "Cancel"; width: 96px; height: Theme.field-height; clicked => { root.cancel(); } }
+                Action { text: "Done"; width: 128px; height: Theme.field-height; primary: true; clicked => { root.done(); } }
+            }
+        }
+    }
+}

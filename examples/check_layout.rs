@@ -234,6 +234,12 @@ fn popups(ui: &Main, output: &Path) -> Result<()> {
     ui.invoke_show_memory_preparation();
     save(ui, output, "memory-preparation.png")?;
     ui.invoke_hide_memory_preparation();
+    // The settings dialog in the advanced mode, every section shown.
+    ui.set_depth(1);
+    ui.set_profile_text("decoy/grow1/juniward".into());
+    ui.invoke_show_settings_popup();
+    save(ui, output, "settings-dialog.png")?;
+    ui.invoke_hide_settings_popup();
     ui.invoke_hide_leave_prompt();
     ui.invoke_close_generator();
     Ok(())

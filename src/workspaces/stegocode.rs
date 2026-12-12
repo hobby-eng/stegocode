@@ -40,8 +40,8 @@ use photos::{Answer, Facts};
 
 slint::slint! {
     #[edition = "1.19"]
-    import { Main, PhotoRow, Cell, NoticeRow, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition } from "../../ui/app.slint";
-    export { Main, PhotoRow, Cell, NoticeRow, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition }
+    import { Main, PhotoRow, Cell, NoticeRow, SettingsCheck, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition } from "../../ui/app.slint";
+    export { Main, PhotoRow, Cell, NoticeRow, SettingsCheck, Theme, EditorTools, EditorGlyph, EditorLayout, EditorPosition }
 }
 
 /// File choices: photos to add, a new output.
@@ -107,6 +107,8 @@ struct State {
     leave_after_stop: Option<entry::Target>,
     load_epoch: u64,
     fit_clock: Arc<std::sync::atomic::AtomicU64>,
+    /// The settings in force when the settings dialog opened, for its Cancel.
+    settings_snapshot: Option<settings::Snapshot>,
 }
 
 /// Opens the StegoCode window. Admission runs as soon as the core's worker is ready; the paths
@@ -254,11 +256,7 @@ fn set_options(ui: &Main) {
             .unwrap_or(0);
         format!("{level} · {} MiB", kib / 1024)
     })));
-    ui.set_mode_i(index(&Mode::ALL, &Mode::Decoy));
-    ui.set_rule_i(index(&SiteRule::ALL, &SiteRule::Grow1));
-    ui.set_rate_thousandths(i32::from(Rate::RECOMMENDED.thousandths()));
-    settings::show_texts(ui);
-    ui.set_length_i(index(&Length::ALL, &Length::WhenNeeded));
+    settings::start(ui);
 }
 
 fn pick<T: Copy>(items: &[T], at: i32) -> T {
@@ -267,22 +265,15 @@ fn pick<T: Copy>(items: &[T], at: i32) -> T {
 }
 
 fn settings_of(ui: &Main, _photos: usize) -> Settings {
+    let cost_model = pick(&CostModel::ALL, ui.get_model_i());
     Settings {
         mode: pick(&Mode::ALL, ui.get_mode_i()),
-        cost_model: pick(&CostModel::ALL, ui.get_model_i()),
+        cost_model,
         site_rule: pick(&SiteRule::ALL, ui.get_rule_i()),
         rate: settings::rate(ui),
         length: pick(&Length::ALL, ui.get_length_i()),
         needed: (ui.get_spread() == 0).then(|| u8::try_from(ui.get_threshold()).unwrap_or(2)),
-        tuning: stego_core::Tuning::parse(&format!(
-            "sigma={}",
-            if pick(&CostModel::ALL, ui.get_model_i()) == CostModel::JUniward {
-                ui.get_sigma_exponent()
-            } else {
-                -6
-            }
-        ))
-        .unwrap_or_default(),
+        tuning: settings::tuning(ui, cost_model),
         ..Settings::default()
     }
 }
@@ -463,6 +454,9 @@ fn row(photo: &Photo, unit: i32) -> PhotoRow {
 
 fn show_rows(ui: &Main, state: &State) {
     ui.set_photo_count(i32::try_from(state.photos.len()).unwrap_or(0));
+    ui.set_distribution_options(names(
+        settings::distribution_options(state.photos.len()).into_iter(),
+    ));
     let rows: Vec<PhotoRow> = state
         .photos
         .iter()

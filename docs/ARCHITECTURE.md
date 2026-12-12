@@ -62,7 +62,8 @@ ui/
   detail. Helper text under fields is not used.
 - Payload rate is a number from 0.001 to 1.000 in steps of 0.001, default 0.050.
 - Cost tuning shows every `Tuning` key (`sigma` for J-UNIWARD, `mul0`, `mul12`, `mul21`, `comp`,
-  `loop`) with its own reset, and the settings dialog has a reset of every changed setting.
+  `loop`) with its own reset; "Reset all to defaults" brings every writing setting and both
+  work-factor pairs back to what a fresh start shows.
 - Worker threads default to automatic, chosen from processor cores and free memory; a manual value
   stays available in Advanced. Written files do not depend on it.
 - The profile line can be copied and pasted to reproduce every writing setting at once.
