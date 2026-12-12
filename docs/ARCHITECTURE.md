@@ -160,21 +160,21 @@ gives it. The worker's settings below are in place for the day the window's are.
 
 ### The window
 
-| Protection                           | Linux                                             | Windows                                                                                                             | macOS                                                                                                  |
-| ------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| No swap for the window's memory      | On: SPC's no-swap scope (`restart_without_swap`)  | Refused: SPC answers `Unsupported`, and the page file may be unencrypted. SPC request                               | Refused: SPC answers `Unsupported`. macOS encrypts swap, which is not the same as no swap. SPC request |
-| Core dumps off                       | On: both core limits 0, not dumpable, read back   | Refused: `core_dumps_off` is false, as error reports hold stacks and registers. SPC request                         | Refused: SPC sets the core limit only inside its isolation (see below). SPC request                    |
-| Other programs cannot read memory    | On: not dumpable                                  | Refused: SPC sets the access lists and checks for a debugger only inside its isolation. SPC request                 | Refused: SPC's `PT_DENY_ATTACH` and signature check run only inside its isolation. SPC request         |
-| Untraced at startup                  | On: `TracerPid` read twice                        | Refused with the row above                                                                                          | Refused with the row above                                                                             |
-| A fresh memory after the checks      | On: one `fork` before any thread                  | Not applicable: reading is kept out by access lists, not by a new address space                                     | Not applicable: reading is kept out by the signature, not by a new address space                       |
-| Root or administrator start refused  | On                                                | Off: not checked yet. SPC request                                                                                   | Off: not checked yet. SPC request                                                                      |
-| Lock limit checked before a job      | On: the soft `RLIMIT_MEMLOCK`                     | On: `lockable_bytes` reads no limit, as each buffer grows the working set; the worker refuses a page it cannot lock | On: `lockable_bytes` where a limit is set; else the worker refuses a page it cannot lock               |
-| Memory preparation                   | On: `pkexec` or `sudo` opens a new window         | Off: hidden while secret entry is closed; Windows sets no lock limit to raise                                       | Off: hidden while secret entry is closed                                                               |
-| Continue without locked memory       | On: the person's choice, for one window           | Off: hidden while secret entry is closed                                                                            | Off: hidden while secret entry is closed                                                               |
-| No sleep while a session is open     | Off: Linux kept as it was                         | On: `KeepAwake`, a `PowerRequestSystemRequired` request                                                             | On: `KeepAwake`, a `PreventUserIdleSystemSleep` assertion                                              |
-| Stop signals wipe and end the window | Off: no cleanup path through the event loop yet   | Off: as Linux; SPC takes no `WM_ENDSESSION`, which a window gets instead. SPC request                               | Off: as Linux                                                                                          |
-| Screen capture excluded              | Off: planned for the session (below)              | Off: SPC has no `SetWindowDisplayAffinity` call. SPC request                                                        | Off: SPC has no `NSWindow.sharingType` call. SPC request                                               |
-| Inherited descriptors closed         | Off: the window also runs inside Medley's process | Not applicable                                                                                                      | Off: as Linux                                                                                          |
+| Protection                           | Linux                                             | Windows                                                                                                             | macOS                                                                                                                               |
+| ------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| No swap for the window's memory      | On: SPC's no-swap scope (`restart_without_swap`)  | Refused: SPC answers `Unsupported`, and the page file may be unencrypted. SPC request; planned as a choice (below)  | Refused: SPC answers `Unsupported`. macOS encrypts swap, which is not the same as no swap. SPC request; planned as a choice (below) |
+| Core dumps off                       | On: both core limits 0, not dumpable, read back   | Refused: `core_dumps_off` is false, as error reports hold stacks and registers. SPC request                         | Refused: SPC sets the core limit only inside its isolation (see below). SPC request                                                 |
+| Other programs cannot read memory    | On: not dumpable                                  | Refused: SPC sets the access lists and checks for a debugger only inside its isolation. SPC request                 | Refused: SPC's `PT_DENY_ATTACH` and signature check run only inside its isolation. SPC request                                      |
+| Untraced at startup                  | On: `TracerPid` read twice                        | Refused with the row above                                                                                          | Refused with the row above                                                                                                          |
+| A fresh memory after the checks      | On: one `fork` before any thread                  | Not applicable: reading is kept out by access lists, not by a new address space                                     | Not applicable: reading is kept out by the signature, not by a new address space                                                    |
+| Root or administrator start refused  | On                                                | Off: not checked yet. SPC request                                                                                   | Off: not checked yet. SPC request                                                                                                   |
+| Lock limit checked before a job      | On: the soft `RLIMIT_MEMLOCK`                     | On: `lockable_bytes` reads no limit, as each buffer grows the working set; the worker refuses a page it cannot lock | On: `lockable_bytes` where a limit is set; else the worker refuses a page it cannot lock                                            |
+| Memory preparation                   | On: `pkexec` or `sudo` opens a new window         | Off: hidden while secret entry is closed; Windows sets no lock limit to raise                                       | Off: hidden while secret entry is closed                                                                                            |
+| Continue without locked memory       | On: the person's choice, for one window           | Off: hidden while secret entry is closed                                                                            | Off: hidden while secret entry is closed                                                                                            |
+| No sleep while a session is open     | Off: Linux kept as it was                         | On: `KeepAwake`, a `PowerRequestSystemRequired` request                                                             | On: `KeepAwake`, a `PreventUserIdleSystemSleep` assertion                                                                           |
+| Stop signals wipe and end the window | Off: no cleanup path through the event loop yet   | Off: as Linux; SPC takes no `WM_ENDSESSION`, which a window gets instead. SPC request                               | Off: as Linux                                                                                                                       |
+| Screen capture excluded              | Off: planned for the session (below)              | Off: SPC has no `SetWindowDisplayAffinity` call. SPC request                                                        | Off: SPC has no `NSWindow.sharingType` call. SPC request                                                                            |
+| Inherited descriptors closed         | Off: the window also runs inside Medley's process | Not applicable                                                                                                      | Off: as Linux                                                                                                                       |
 
 SPC's isolation (`Isolation::enter`) stays off in the window on every system, as it would break
 what the window is for. On Windows it lowers the integrity level, which keeps drops from Explorer
@@ -236,14 +236,24 @@ APPLICATION PACKAGES (`S-1-15-2-2`), as files under Program Files are, and a rel
 runtime statically or ships it where that holds. On macOS a release is signed with
 `codesign --options runtime`.
 
+### Encrypted swap as a choice (planned)
+
+Decided: on Windows and macOS, an encrypted page file or swap may stand in for the no-swap scope
+when the person agrees after a warning. It is planned, not built: StegoCode offers it only once SPC
+reads the encryption back (request 2), never as the default, and like the locked-memory choice it
+lasts one window and shows in the passport, in a notice and in the reports. The warning says what
+it means: the window's memory, displayed secret text included, may be written to the disk,
+encrypted with a key the system keeps, which a person with the running system can still reach.
+Where SPC cannot confirm the encryption, secret entry stays refused as now.
+
 ### Requests for SPC
 
 1. Calls for the window without full isolation, each read back: core dumps off (macOS core limits;
    Windows error reports without the heap), other programs kept from the memory (Windows access
    lists and debugger check; macOS `PT_DENY_ATTACH` with the signature check), and a root or
    administrator check.
-2. Swap: a per-process stand-in for the no-swap scope, or a read-back that the page file (Windows)
-   or swap (macOS) is encrypted, if encrypted swap is to count instead.
+2. Swap: a probe that reads back whether the page file (Windows) or swap (macOS) is encrypted, for
+   the planned choice below; a per-process stand-in for the no-swap scope would serve as well.
 3. A probe for `NoNewPrograms` on macOS.
 4. Screen-capture exclusion for a window: `SetWindowDisplayAffinity` with
    `WDA_EXCLUDEFROMCAPTURE`, and `NSWindow.sharingType`.

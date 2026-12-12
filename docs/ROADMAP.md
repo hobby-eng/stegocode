@@ -72,6 +72,10 @@ Acceptance: test every close path, cancellation and publication.
       macOS.
 - [ ] Windows and macOS secret entry: waits for the window protections SPC lacks there
       ([Windows and macOS](ARCHITECTURE.md#windows-and-macos)).
+- [ ] Encrypted swap as the person's choice on Windows and macOS: offered after a warning once SPC
+      reads back that the page file or swap is encrypted, never the default, lasting one window and
+      shown in the passport, a notice and the reports like the locked-memory choice
+      ([Encrypted swap as a choice](ARCHITECTURE.md#encrypted-swap-as-a-choice-planned)).
 - [ ] Windows executable and macOS application bundle: native IPC, input, protection, cleanup,
       signing and packaging tests.
 - [ ] Interface translations: English source plus German, Chinese, Russian, French, Italian and
