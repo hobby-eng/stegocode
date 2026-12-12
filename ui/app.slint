@@ -170,8 +170,8 @@ export component Main inherits Window {
     callback capacity-report();
     callback show-report(string, string);
     callback hide-report();
-    property <string> report-title;
-    property <string> report-text;
+    out property <string> report-title;
+    out property <string> report-text;
     show-report(title, report) => {
         root.report-title = title;
         root.report-text = report;
@@ -191,6 +191,8 @@ export component Main inherits Window {
     in property <[Cell]> key-cells;
     in property <[Cell]> photo-cells;
     in property <[NoticeRow]> photo-notices;
+    // Every photo in the set whose writing asks something of the person, before writing.
+    in property <string> set-notices;
     in property <string> profile-text;
     callback settings-changed();
     callback switch-tab(int);
@@ -406,7 +408,7 @@ export component Main inherits Window {
                                     }
                                 }
                                 if root.selected >= 0: VerticalResizer { extent <=> root.carrier-details-height; minimum: 112px; maximum: 480px; }
-                                if root.tab == 0: Rectangle { height: (root.capacity-note == "" ? 44px : 72px) + (!root.has-decoy ? 0px : 24px); background: Theme.panel2;
+                                if root.tab == 0: Rectangle { height: (root.capacity-note == "" ? 44px : 72px) + (!root.has-decoy ? 0px : 24px) + (root.set-notices == "" ? 0px : 20px); background: Theme.panel2;
                                     VerticalLayout { padding: 12px; spacing: 4px;
                                         HorizontalLayout { spacing: 12px;
                                             Caption { text: "Est. secret capacity: " + root.capacity-total; horizontal-stretch: 1; }
@@ -419,6 +421,7 @@ export component Main inherits Window {
                                             Caption { text: "Free: " + root.outer-capacity-free; }
                                         }
                                         if root.capacity-note != "": Text { text: root.capacity-note; font-size: 11px; color: Theme.muted; wrap: word-wrap; }
+                                        if root.set-notices != "": Text { height: 16px; text: root.set-notices; font-size: 11px; color: Theme.warn; overflow: elide; }
                                     }
                                 }
                                 Rule {}

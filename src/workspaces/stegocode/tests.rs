@@ -33,6 +33,7 @@ fn photo(n: u8) -> Photo {
         hash: [n; 32],
         bytes: Arc::new(Vec::new()),
         room: None,
+        notices: Vec::new(),
     }
 }
 fn fit() -> sizing::Estimate {
@@ -48,6 +49,7 @@ fn fit() -> sizing::Estimate {
             may_lose: 0,
         },
         rooms: vec![Some(100)],
+        notices: vec![Vec::new()],
         used: 3,
         complete: true,
         known: true,
@@ -95,6 +97,7 @@ fn asynchronous_results_and_destination_keep_the_current_state()
     check_settings_dialog(&ui);
     check_profile(&ui, &clipboard)?;
     check_full_self_test(&ui);
+    check_reports(&ui);
     passwords::check_editing(&ui, &clipboard)?;
     protected_editor::check_editing(&ui, &clipboard)?;
     let layout_output = std::env::var_os("STEGOCODE_LAYOUT_OUTPUT").map(PathBuf::from);
@@ -766,4 +769,63 @@ fn check_shortcuts(ui: &Main) {
     );
     control("m");
     assert_eq!(ui.get_menu_visible(), shown);
+}
+
+/// Before writing, every photo's notices count, not only the selected one's; after a job the
+/// whole report opens, with each photo's notices and what else the password found.
+fn check_reports(ui: &Main) {
+    use stego_core::{Notice, RawReason};
+    let raw = Notice::RawFile(RawReason::SamsungExpertRaw);
+    let mut noticed = State {
+        photos: vec![photo(1), photo(2)],
+        ..Default::default()
+    };
+    let mut estimate = fit();
+    estimate.rooms = vec![Some(100), Some(100)];
+    estimate.notices = vec![
+        vec![Notice::KeepOriginalPrivate, Notice::SameLength],
+        vec![Notice::KeepOriginalPrivate, raw],
+    ];
+    sizing::show(ui, &mut noticed, Ok(estimate));
+    assert!(noticed.photos[0].notices.is_empty());
+    assert_eq!(noticed.photos[1].notices, [raw]);
+    assert!(
+        ui.get_set_notices()
+            .contains("Taken in Samsung Expert RAW mode")
+    );
+    sizing::schedule(ui, &mut noticed);
+    assert!(ui.get_set_notices().is_empty());
+    for (tab, report, title) in [
+        (
+            0,
+            "Read-back verified 2 photo(s). Main payload: 32 bytes.\nPhoto 2 · 9 coefficient changes · 0 chroma changes\n  Taken in Samsung Expert RAW mode. If you have a companion DNG, keep it private too.\nCore memory checks: secrets locked yes · KDF workspace locked yes · core dumps disabled yes.\n\nSaved to /public/out.",
+            "Hide report",
+        ),
+        (
+            1,
+            "Recovered 5 bytes from 2 photo(s). Other sets found: 1.\nCore memory checks: secrets locked yes · KDF workspace locked yes · core dumps disabled yes.\n\nSaved the recovered file in /public.",
+            "Recovery report",
+        ),
+    ] {
+        ui.set_tab(tab);
+        let mut state = State {
+            photos: vec![photo(1)],
+            running_generation: Some(1),
+            fit_generation: 1,
+            ..Default::default()
+        };
+        handle_event(
+            ui,
+            &mut state,
+            tasks::Event::Finished(Ok(tasks::Completion {
+                report: report.into(),
+                published: true,
+            })),
+        );
+        assert_eq!(ui.get_report_title(), title);
+        assert_eq!(ui.get_report_text(), report);
+        assert_eq!(ui.get_toast(), report.lines().last().unwrap_or_default());
+        ui.invoke_hide_report();
+    }
+    ui.set_tab(0);
 }

@@ -66,9 +66,11 @@ pub(super) fn schedule(ui: &Main, state: &mut State) {
     state.outer_capacity = None;
     for photo in &mut state.photos {
         photo.room = None;
+        photo.notices.clear();
     }
     show_rows(ui, state);
     show_photo_passport(ui, state);
+    ui.set_set_notices("".into());
     ui.set_capacity_note("Calculating…".into());
     presentation::show_capacity(ui, state);
 }
@@ -157,6 +159,8 @@ fn placeholder(shape: Shape) -> Result<Content, String> {
 pub(super) struct Estimate {
     pub fit: Fit,
     pub rooms: Vec<Option<usize>>,
+    /// What writing into each photo will tell the person, in the order of the photos.
+    pub notices: Vec<Vec<stego_core::Notice>>,
     pub(super) used: usize,
     pub(super) complete: bool,
     pub(super) known: bool,
@@ -209,9 +213,14 @@ pub(super) fn calculate(request: &Request) -> Result<Estimate, String> {
                 .map(|f| f.secret.recommended)
         })
         .collect();
+    let notices = covers
+        .iter()
+        .map(|cover| cover.notices(&request.settings))
+        .collect();
     Ok(Estimate {
         fit,
         rooms,
+        notices,
         known,
         outer_used: request.decoy.map_or(0, |shape| shape.bytes),
         used: request.secret.bytes,
@@ -222,10 +231,20 @@ pub(super) fn calculate(request: &Request) -> Result<Estimate, String> {
 pub(super) fn show(ui: &Main, state: &mut State, result: Result<Estimate, String>) {
     match result {
         Ok(estimate) => {
-            for (photo, room) in state.photos.iter_mut().zip(estimate.rooms) {
+            for ((photo, room), notices) in state
+                .photos
+                .iter_mut()
+                .zip(estimate.rooms)
+                .zip(estimate.notices)
+            {
                 photo.room = room;
+                photo.notices = notices
+                    .into_iter()
+                    .filter(|notice| photos::needs_attention(*notice))
+                    .collect();
             }
             show_rows(ui, state);
+            ui.set_set_notices(set_notices(&state.photos).into());
             let fit = estimate.fit;
             // The empty-form probes have synthetic sizes. Never report those as user bytes.
             state.fit_report = estimate.complete.then(|| crate::jobs::fit_report(&fit));
@@ -260,12 +279,39 @@ pub(super) fn show(ui: &Main, state: &mut State, result: Result<Estimate, String
             state.outer_capacity = None;
             for photo in &mut state.photos {
                 photo.room = None;
+                photo.notices.clear();
             }
+            ui.set_set_notices("".into());
             show_rows(ui, state);
             show_photo_passport(ui, state);
             presentation::show_capacity(ui, state);
             ui.set_capacity_note(format!("Cannot calculate: {error}").into());
         }
+    }
+}
+
+/// One line naming every photo whose writing asks something of the person, and what; empty when
+/// none does. The carrier details give each notice in full.
+pub(super) fn set_notices(photos: &[Photo]) -> String {
+    let named: Vec<String> = photos
+        .iter()
+        .filter(|photo| !photo.notices.is_empty())
+        .map(|photo| {
+            let titles: Vec<&str> = photo
+                .notices
+                .iter()
+                .map(|notice| crate::jobs::notice_title(*notice))
+                .collect();
+            format!("{} ({})", photo.facts.name, titles.join(", "))
+        })
+        .collect();
+    match named.len() {
+        0 => String::new(),
+        1 => format!("Notice on 1 photo: {}. Select it for details.", named[0]),
+        count => format!(
+            "Notices on {count} photos: {}. Select a photo for details.",
+            named.join("; ")
+        ),
     }
 }
 

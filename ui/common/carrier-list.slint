@@ -1,7 +1,8 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Caption } from "controls.slint";
-export struct PhotoRow { thumb: image, name: string, format: string, size: string, room: string }
+// `notice`: writing into the photo asks something of the person; its details say what.
+export struct PhotoRow { thumb: image, name: string, format: string, size: string, room: string, notice: bool }
 // The carrier table: each photo's thumbnail, name, format, size and estimated capacity.
 export component CarrierList inherits Rectangle {
     in property <[PhotoRow]> rows;
@@ -26,6 +27,9 @@ export component CarrierList inherits Rectangle {
                     border-radius: 5px; border-width: 1px; border-color: i == root.selected ? Theme.accent : Theme.line;
                     HorizontalLayout { padding: 8px; spacing: 12px;
                         Image { width: 64px; source: row.thumb; image-fit: contain; }
+                        if row.notice: VerticalLayout { alignment: center;
+                            Rectangle { width: 8px; height: 8px; border-radius: 4px; background: Theme.warn; accessible-role: text; accessible-label: "Has a notice"; }
+                        }
                         Caption { text: row.name; color: Theme.text; horizontal-stretch: 1; }
                         Caption { text: row.format; width: 100px; font-size: 11px; }
                         Caption { text: row.size; width: 72px; }

@@ -64,6 +64,8 @@ struct Photo {
     hash: [u8; 32],
     bytes: Arc<Vec<u8>>,
     room: Option<usize>,
+    /// The notices writing into it would give that ask something of the person.
+    notices: Vec<stego_core::Notice>,
 }
 
 /// A job the window runs besides hiding and reading; its reply goes to its own dialog.
@@ -548,6 +550,7 @@ fn row(photo: &Photo, unit: i32) -> PhotoRow {
             .room
             .map_or_else(|| "—".to_owned(), |n| presentation::units(n, unit))
             .into(),
+        notice: !photo.notices.is_empty(),
     }
 }
 
@@ -626,6 +629,7 @@ fn handle_answers(ui: &Main, state: &mut State, answers: Vec<Tell>) {
                     hash,
                     bytes: Arc::new(bytes),
                     room: None,
+                    notices: Vec::new(),
                 });
                 if state.photos.len() == 1 {
                     select(ui, state, 0);
@@ -868,6 +872,7 @@ fn handle_event(ui: &Main, state: &mut State, event: tasks::Event) {
             if let Some(error) = failed {
                 ui.invoke_show_operation_error(error.clone().into());
             }
+            let completed = result.is_ok() && !stopped;
             let report = match result {
                 Err(error) if stopped && error == stego_core::StegoError::Stopped.to_string() => {
                     "Stopped; nothing was saved.".to_owned()
@@ -877,8 +882,9 @@ fn handle_event(ui: &Main, state: &mut State, event: tasks::Event) {
             };
             ui.set_toast(report.lines().last().unwrap_or_default().into());
             if !entry::after_operation(ui, state, succeeded, terminated) {
-                if succeeded && actions::operation(ui) == 5 {
-                    ui.invoke_show_report("Verified set member".into(), report.into());
+                // The whole report: every photo's notices, the memory checks, other sets found.
+                if let Some(title) = completed.then(|| report_title(actions::operation(ui))) {
+                    ui.invoke_show_report(title.into(), report.into());
                 }
                 refresh(ui, state, false);
             }
@@ -961,6 +967,15 @@ fn handle_event(ui: &Main, state: &mut State, event: tasks::Event) {
             }
         }
         tasks::Event::Picked(..) => {}
+    }
+}
+
+/// The report dialog's title after a job of `operation`.
+fn report_title(operation: u8) -> &'static str {
+    match operation {
+        2 => "Hide report",
+        3 | 4 => "Recovery report",
+        _ => "Verified set member",
     }
 }
 

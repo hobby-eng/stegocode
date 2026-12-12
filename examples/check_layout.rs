@@ -201,6 +201,9 @@ fn fill(ui: &Main) {
     ui.set_capacity_total("3481 B".into());
     ui.set_capacity_used("32 B".into());
     ui.set_capacity_free("3449 B".into());
+    ui.set_set_notices(
+        "Notice on 1 photo: Photo-02.jpg (Taken in Samsung Expert RAW mode). Select it for details.".into(),
+    );
     let mut buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(480, 320);
     for (i, p) in buffer.make_mut_slice().iter_mut().enumerate() {
         let x = (i % 480) as u8;
@@ -215,6 +218,7 @@ fn fill(ui: &Main) {
             format: "Baseline 4:4:4".into(),
             size: "1.2 MiB".into(),
             room: "3.4 KiB".into(),
+            notice: n == 1,
         })
         .collect::<Vec<_>>();
     ui.set_rows(ModelRc::new(VecModel::from(rows)));
