@@ -258,6 +258,8 @@ Where SPC cannot confirm the encryption, secret entry stays refused as now.
 4. Screen-capture exclusion for a window: `SetWindowDisplayAffinity` with
    `WDA_EXCLUDEFROMCAPTURE`, and `NSWindow.sharingType`.
 5. End-of-session messages for a window on Windows (`WM_QUERYENDSESSION`, `WM_ENDSESSION`).
+6. A worker memory limit above 64 GiB on every system: `Options::limit_memory` takes `u16` MiB,
+   while the memory levels reach 3 TiB, so the higher levels cannot run today.
 
 ## Session
 
